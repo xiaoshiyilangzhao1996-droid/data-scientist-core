@@ -1,0 +1,20 @@
+{
+  "scenario_name": "电商转化率归因分析",
+  "version": "1.0",
+  "description": "分析电商平台整体转化率下降的具体原因，定位责任渠道",
+  "required_fields": [
+    {"name": "period", "type": "string", "description": "周期，如'2026-01'"},
+    {"name": "channel", "type": "string", "description": "渠道名称"},
+    {"name": "visitors", "type": "int", "description": "访客数"},
+    {"name": "orders", "type": "int", "description": "订单数"},
+    {"name": "gmv", "type": "float", "description": "成交金额"}
+  ],
+  "optional_fields": [
+    {"name": "conversion_rate", "type": "float", "description": "转化率"},
+    {"name": "avg_order_value", "type": "float", "description": "客单价"}
+  ],
+  "analysis_methods": ["delta_attribution", "lmdi_decompose"],
+  "output_format": {
+    "required": ["contribution_table", "insight_text", "action_recommendations"]
+  }
+}

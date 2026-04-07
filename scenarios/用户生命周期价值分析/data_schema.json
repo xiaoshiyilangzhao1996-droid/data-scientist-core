@@ -1,0 +1,19 @@
+{
+  "scenario_name": "用户生命周期价值分析",
+  "version": "1.0",
+  "description": "基于RFM三维特征的用户自动分群与运营策略分析",
+  "required_fields": [
+    {"name": "user_id", "type": "string", "description": "用户唯一标识"},
+    {"name": "recency", "type": "int", "description": "最近一次购买距今天数（越小越好）"},
+    {"name": "frequency", "type": "int", "description": "购买频次（越大越好）"},
+    {"name": "monetary", "type": "float", "description": "总消费金额（越大越好）"}
+  ],
+  "optional_fields": [
+    {"name": "first_purchase_days", "type": "int", "description": "首购距今天数"},
+    {"name": "churn_probability", "type": "float", "description": "流失概率（0-1）"}
+  ],
+  "analysis_methods": ["kmeans_clustering", "rfm_analysis"],
+  "output_format": {
+    "required": ["cluster_summary", "user_profiles", "action_recommendations"]
+  }
+}

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<title>data-scientist - 四层数据分析架构全景图</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0f1117;--card:#1a1d27;--text:#e8eaf0;--muted:#7b809a;--border:#2a2e42;--l1:#8b5cf6;--l1-bg:rgba(139,92,246,.1);--l1-bd:rgba(139,92,246,.45);--l2:#3b82f6;--l2-bg:rgba(59,130,246,.1);--l2-bd:rgba(59,130,246,.45);--l3:#10b981;--l3-bg:rgba(16,185,129,.1);--l3-bd:rgba(16,185,129,.45);--l4:#f59e0b;--l4-bg:rgba(245,158,11,.1);--l4-bd:rgba(245,158,11,.45);--l0:#64748b;--l0-bg:rgba(100,116,139,.12);--l0-bd:rgba(100,116,139,.4)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"DM Sans","Noto Sans SC",sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden}
+#sidebar{width:310px;min-width:310px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 14px 14px;gap:10px;overflow-y:auto}
+.logo{font-size:14px;font-weight:700;color:var(--l1);letter-spacing:-.3px}
+.logo small{display:block;font-size:10.5px;font-weight:400;color:var(--muted);margin-top:3px}
+.layer-legend{display:flex;flex-direction:column;gap:4px;padding:9px 11px;background:rgba(255,255,255,.03);border-radius:9px;border:1px solid var(--border)}
+.lli{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.cnt{margin-left:auto;font-size:9.5px;font-weight:600;padding:1px 5px;border-radius:8px;background:rgba(255,255,255,.06);color:var(--text)}
+.hint{font-size:10.5px;color:var(--muted);line-height:1.8}
+.hint b{color:var(--text)}
+#nodeList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.nli{padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.03);border:1px solid var(--border);font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px}
+.nli:hover{background:rgba(34,38,58,.8);border-color:#4f5ee4}
+.nli.active{border-color:#4f5ee4;background:rgba(79,94,228,.1)}
+.txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nli .lay{font-size:9px;opacity:.5}
+.nli .slot-dot{width:6px;height:6px;border-radius:50%;background:#f59e0b;flex-shrink:0}
+#main{flex:1;display:flex;flex-direction:column;padding:16px 20px 12px;overflow:hidden;position:relative}
+.header{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-shrink:0}
+.header h1{font-size:17px;font-weight:700;background:linear-gradient(90deg,#8b5cf6,#3b82f6,#10b981,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-.4px}
+.header p{font-size:11.5px;color:var(--muted)}
+.hdr-tags{display:flex;gap:4px;margin-left:auto;flex-shrink:0;flex-wrap:wrap}
+.hdr-tag{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600;border:1px solid}
+#chart-wrapper{flex:1;overflow:hidden;position:relative;border-radius:14px;background:var(--card);border:1px solid var(--border);box-shadow:0 4px 24px rgba(0,0,0,.3)}
+svg{width:100%;height:100%;cursor:grab}
+svg:active{cursor:grabbing}
+.node-card{box-sizing:border-box;width:150px;padding:6px 9px;border-radius:8px;text-align:center;cursor:pointer;transition:box-shadow .2s,transform .15s;user-select:none;border:1.5px solid;overflow:visible;display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;backdrop-filter:blur(8px)}
+.node-card:hover{transform:translateY(-2px)}
+.nc-name{font-weight:700;font-size:11px;line-height:1.3;margin-bottom:2px;word-break:break-all;color:var(--text)}
+.nc-sub{font-size:9px;opacity:.5;line-height:1.3;margin-bottom:2px}
+.nc-toggle{position:absolute;bottom:0;left:50%;transform:translate(-50%,50%);display:flex;align-items:center;justify-content:center;width:16px;height:16px;font-size:12px;font-weight:700;border-radius:50%;background:var(--card);border:1.5px solid currentColor;color:inherit;box-shadow:0 2px 6px rgba(0,0,0,.3);z-index:10;line-height:1;cursor:pointer}
+.nc-toggle:hover{transform:translate(-50%,50%) scale(1.15)}
+.theme-l0{background:var(--l0-bg);border-color:var(--l0-bd);color:var(--l0)}
+.theme-l1{background:var(--l1-bg);border-color:var(--l1-bd);color:var(--l1)}
+.theme-l2{background:var(--l2-bg);border-color:var(--l2-bd);color:var(--l2)}
+.theme-l3{background:var(--l3-bg);border-color:var(--l3-bd);color:var(--l3)}
+.theme-l4{background:var(--l4-bg);border-color:var(--l4-bd);color:var(--l4)}
+.pill{display:inline-block;font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:4px;letter-spacing:.3px;text-transform:uppercase;margin-bottom:2px}
+.pl0{background:rgba(100,116,139,.2);color:#94a3b8}
+.pl1{background:rgba(139,92,246,.2);color:#a78bfa}
+.pl2{background:rgba(59,130,246,.2);color:#60a5fa}
+.pl3{background:rgba(16,185,129,.2);color:#34d399}
+.pl4{background:rgba(245,158,11,.2);color:#fcd34d}
+.cbadge{display:inline-flex;align-items:center;padding:1px 4px;border-radius:4px;font-size:8px;font-weight:600;white-space:nowrap;margin-top:2px}
+.cb-skill{background:rgba(139,92,246,.15);color:#a78bfa;border:1px solid rgba(139,92,246,.3)}
+.cb-pat{background:rgba(59,130,246,.15);color:#60a5fa;border:1px solid rgba(59,130,246,.3)}
+.cb-meth{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3)}
+.cb-chart{background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.3)}
+.cb-slot{background:rgba(245,158,11,.08);color:#fcd34d;border:1px solid rgba(245,158,11,.25)}
+.lk0{stroke:rgba(100,116,139,.4);fill:none;stroke-width:1.5px}
+.lk1{stroke:rgba(139,92,246,.45);fill:none;stroke-width:1.5px}
+.lk2{stroke:rgba(59,130,246,.45);fill:none;stroke-width:1.5px}
+.lk3{stroke:rgba(16,185,129,.45);fill:none;stroke-width:1.5px}
+.lk4{stroke:rgba(245,158,11,.45);fill:none;stroke-width:1.5px}
+.legend{position:absolute;bottom:12px;right:14px;display:flex;gap:9px;font-size:10px;color:var(--muted);background:rgba(15,17,23,.8);backdrop-filter:blur(8px);padding:7px 11px;border-radius:8px;border:1px solid var(--border);z-index:10;flex-wrap:wrap}
+.leg-item{display:flex;align-items:center;gap:4px}
+.leg-line{width:15px;height:2px;border-radius:2px;opacity:.7}
+#tooltip{position:fixed;pointer-events:none;background:#1e2130;border:1px solid var(--border);border-radius:11px;padding:11px 15px;box-shadow:0 8px 28px rgba(0,0,0,.5);font-size:12px;color:var(--text);z-index:999;opacity:0;transition:opacity .15s;max-width:300px;line-height:1.7}
+#tooltip.show{opacity:1}
+.tt-title{font-weight:700;font-size:12.5px;margin-bottom:5px}
+.tt-body{color:var(--muted);font-size:11px;line-height:1.7}
+.tt-layer{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+#sidebar::-webkit-scrollbar{width:3px}
+#sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+<div id="sidebar">
+<div class="logo">data-scientist<small>对标字节3-1级/阿里P8数据科学家超级入口</small></div>
+<div class="layer-legend">
+<div class="lli"><span class="dot" style="background:var(--l0)"></span>data-scientist<span class="cnt">L0</span></div>
+<div class="lli"><span class="dot" style="background:var(--l1)"></span>L1 业务Skill层<span class="cnt">1个+</span></div>
+<div class="lli"><span class="dot" style="background:var(--l2)"></span>L2 分析导航 analytics-compass<span class="cnt">8模式群</span></div>
+<div class="lli"><span class="dot" style="background:var(--l3)"></span>L3 度量引擎 metric-engine<span class="cnt">6模块/26方法</span></div>
+<div class="lli"><span class="dot" style="background:var(--l4)"></span>L4 数据叙事 storytelling<span class="cnt">图表+洞察</span></div>
+</div>
+<p class="hint"><b>点击节点</b>折叠/展开 &nbsp;<b>滚轮</b>缩放 &nbsp;<b>拖拽</b>平移 &nbsp;悬停查看详情 &nbsp;点击左侧名称定位</p>
+<div class="nli" style="font-size:10px;color:var(--muted);cursor:default;pointer-events:none">-- 节点速览 --</div>
+<div id="nodeList"></div>
+</div>
+
+<div id="main">
+<div class="header">
+<h1>data-scientist 全景图</h1>
+<p>数据 + 业务场景 - 四层协作 - 报告产出 + L1 Skill沉淀</p>
+<div class="hdr-tags">
+<span class="hdr-tag" style="color:var(--l0);border-color:var(--l0-bd)">L0 超级入口</span>
+<span style="color:var(--muted)">-</span>
+<span class="hdr-tag" style="color:var(--l1);border-color:var(--l1-bd)">L1 业务</span>
+<span style="color:var(--muted)">-</span>
+<span class="hdr-tag" style="color:var(--l2);border-color:var(--l2-bd)">L2 分析导航</span>
+<span style="color:var(--muted)">-</span>
+<span class="hdr-tag" style="color:var(--l3);border-color:var(--l3-bd)">L3 度量引擎</span>
+<span style="color:var(--muted)">-</span>
+<span class="hdr-tag" style="color:var(--l4);border-color:var(--l4-bd)">L4 数据叙事</span>
+</div>
+</div>
+<div id="chart-wrapper">
+<svg id="tree-svg"></svg>
+<div class="legend">
+<div class="leg-item"><span class="leg-line" style="background:var(--l0)"></span>超级入口</div>
+<div class="leg-item"><span class="leg-line" style="background:var(--l1)"></span>业务Skill</div>
+<div class="leg-item"><span class="leg-line" style="background:var(--l2)"></span>分析导航</div>
+<div class="leg-item"><span class="leg-line" style="background:var(--l3)"></span>度量引擎</div>
+<div class="leg-item"><span class="leg-line" style="background:var(--l4)"></span>数据叙事</div>
+</div>
+</div>
+</div>
+<div id="tooltip"></div>
+<script>
+var TREE_DATA = {"name": "data-scientist", "layer": 0, "desc": "对标字节3-1级/阿里P8数据科学家超级入口。输入数据+业务场景，输出storytelling报告+L1场景Skill自动沉淀。", "badges": [], "children": [{"name": "L1 · 业务Skill层", "layer": 1, "desc": "垂直业务场景封装层。每个业务场景一个L1 Skill，包含口径+数据表+层级+分析目标。向上接收用户输入，向下调度L2/L3/L4完成分析。", "badges": ["cb-skill"], "children": [{"name": "yiyi_claim", "sub": "理赔净赔分析", "layer": 1, "desc": "京东物流理赔净赔标准化分析入口。净赔=理赔-回损-保险-逆向变现。破损率/丢失率=分子/分母×10000‰。整体→一级条线→省区→省区条线五层下探。", "badges": ["cb-skill"], "children": [{"name": "L2 · 分析导航 analytics-compass", "sub": "路由模式层", "layer": 2, "desc": "8个模式群/26个分析模式。只回答用什么方法，与L3完全解耦。", "badges": ["cb-pat"], "children": [{"name": "A. 归因分析", "sub": "5模式", "layer": 2, "desc": "A1维度拆解 · A2 LMDI乘法 · A3链式因果 · A4组间组内 · A5分层归因", "badges": ["cb-pat"], "children": [{"name": "A1-delta_attribution", "sub": "Delta贡献度排序", "layer": 3, "desc": "ΔY=Σ(ΔX_i·Y_base/X_base)，贡献量排序定位Top贡献者。", "badges": ["cb-meth"], "children": [{"name": "归因柱状图+排名表", "sub": "图表输出", "layer": 4, "desc": "贡献度排序柱状图，输出最大拖累/增量场地。", "badges": ["cb-chart"]}]}, {"name": "A2-lmdi_decompose", "sub": "LMDI乘法因子", "layer": 3, "desc": "拆解Y=F1×F2×...×Fn，量化量增/率增驱动方向和大小。", "badges": ["cb-meth"], "children": [{"name": "因子贡献堆积图", "sub": "图表输出", "layer": 4, "desc": "堆积柱状图，输出量增驱动 vs 率增驱动。", "badges": ["cb-chart"]}]}, {"name": "A3-chain_decompose", "sub": "链式因果拆解", "layer": 3, "desc": "因果顺序序贯替换，追踪链式传导效应，量化中间节点贡献量。", "badges": ["cb-meth"], "children": [{"name": "链式拆解图", "sub": "图表输出", "layer": 4, "desc": "链式传导路径图，输出各节点贡献量和传导效率。", "badges": ["cb-chart"]}]}, {"name": "A4-between_within", "sub": "组间组内分解", "layer": 3, "desc": "组间效应+组内效应，判断变化是结构问题还是场地自身问题。", "badges": ["cb-meth"], "children": [{"name": "双轴对比图", "sub": "图表输出", "layer": 4, "desc": "组间 vs 组内双轴图，输出结构/自身判断。", "badges": ["cb-chart"]}]}, {"name": "A5-stratified_attribution", "sub": "分层归因", "layer": 3, "desc": "分层逐级归因，从整体到细粒度逐层拆分贡献量，定位各层级最大影响因子。", "badges": ["cb-meth"], "children": [{"name": "分层归因图", "sub": "图表输出", "layer": 4, "desc": "旭日图或嵌套桑基图，输出各层贡献占比和最大拖累节点。", "badges": ["cb-chart"]}]}]}, {"name": "B. 对比分析", "sub": "3模式", "layer": 2, "desc": "B1 Welch t检验 · B2 帕累托分析 · B3 分层对比", "badges": ["cb-pat"], "children": [{"name": "B1-ttest_independent", "sub": "Welch t检验", "layer": 3, "desc": "不假设方差相等。不支持alternative参数（默认双尾）。返回t/p值/Cohen d。", "badges": ["cb-meth"], "children": [{"name": "均值对比+置信区间", "sub": "图表输出", "layer": 4, "desc": "柱状图+置信区间，输出是否显著(p<0.05)。", "badges": ["cb-chart"]}]}, {"name": "B2-pareto_analysis", "sub": "帕累托分析", "layer": 3, "desc": "80/20法则，ABC分类（累计80%=A类）。", "badges": ["cb-meth"], "children": [{"name": "帕累托柱状+累计线", "sub": "图表输出", "layer": 4, "desc": "帕累托图+80%线，输出ABC分类+重点场地。", "badges": ["cb-chart"]}]}, {"name": "B3-hierarchical_comparison", "sub": "分层对比", "layer": 3, "desc": "多层级分组均值对比，嵌套ANOVA或多重t检验，识别显著差异层级。", "badges": ["cb-meth"], "children": [{"name": "分层对比图", "sub": "图表输出", "layer": 4, "desc": "分组柱状图+显著性标记，输出差异最大的层级组合。", "badges": ["cb-chart"]}]}]}, {"name": "C. 漏斗分析", "sub": "3模式", "layer": 2, "desc": "C1路径漏斗 · C2留存漏斗 · C3转化归因", "badges": ["cb-pat"], "children": [{"name": "C1-funnel_analysis", "sub": "链路下探漏斗", "layer": 3, "desc": "多层漏斗分解，追踪差错链路：责任部门→差错类型→场地。", "badges": ["cb-meth"], "children": [{"name": "桑基图/漏斗图", "sub": "图表输出", "layer": 4, "desc": "桑基图或漏斗图，直观展示流失环节。", "badges": ["cb-chart"]}]}, {"name": "C2-retention_funnel", "sub": "留存漏斗", "layer": 3, "desc": "追踪用户/订单在各时间节点的留存率，构建Cohort留存曲线，识别断崖流失节点。", "badges": ["cb-meth"], "children": [{"name": "留存漏斗图", "sub": "图表输出", "layer": 4, "desc": "留存曲线图+各期留存率，输出流失关键节点。", "badges": ["cb-chart"]}]}, {"name": "C3-conversion_attribution", "sub": "转化归因", "layer": 3, "desc": "多触点转化路径归因，支持首次/末次/线性/衰减归因，量化各触点贡献占比。", "badges": ["cb-meth"], "children": [{"name": "转化归因图", "sub": "图表输出", "layer": 4, "desc": "归因系数柱状图或归因流程图，输出各触点贡献占比。", "badges": ["cb-chart"]}]}]}, {"name": "D. 用户研究", "sub": "4模式", "layer": 2, "desc": "D1 K-Means聚类 · D2 流失建模 · D3 画像对比 · D4 价值分层", "badges": ["cb-pat"], "children": [{"name": "D1-kmeans_clustering", "sub": "K-Means聚类", "layer": 3, "desc": "肘部法则自动K，返回簇中心和样本占比。", "badges": ["cb-meth"], "children": [{"name": "雷达图+散点图", "sub": "图表输出", "layer": 4, "desc": "雷达图+散点图，输出各簇画像标签。", "badges": ["cb-chart"]}]}, {"name": "D2-logistic_regression", "sub": "流失预测逻辑回归", "layer": 3, "desc": "OR>1风险因子，OR<1保护因子，含特征重要性。", "badges": ["cb-meth"], "children": [{"name": "特征重要性+OR森林图", "sub": "图表输出", "layer": 4, "desc": "特征重要性+OR森林图，输出流失驱动因子。", "badges": ["cb-chart"]}]}, {"name": "D3-decision_tree", "sub": "决策树", "layer": 3, "desc": "递归二元分裂，Cart算法(Gini/Entropy)，输出可读if-then规则集+特征重要性排序。", "badges": ["cb-meth"], "children": [{"name": "决策树规则图", "sub": "图表输出", "layer": 4, "desc": "树形图或规则表，输出关键分裂特征和决策路径。", "badges": ["cb-chart"]}]}, {"name": "D4-random_forest", "sub": "随机森林", "layer": 3, "desc": "多棵决策树Bagging集成，降低过拟合风险，输出特征重要性排序+OOB准确率。", "badges": ["cb-meth"], "children": [{"name": "特征重要性+散点图", "sub": "图表输出", "layer": 4, "desc": "特征重要性柱状图+预测vs实际散点图，输出预测精度。", "badges": ["cb-chart"]}]}]}, {"name": "E. 因果推断", "sub": "3模式", "layer": 2, "desc": "E1 DID双重差分 · E2 PSM倾向得分匹配 · E3 Uplift增益模型", "badges": ["cb-pat"], "children": [{"name": "E1-did_estimate", "sub": "DID双重差分", "layer": 3, "desc": "控制时间趋势，剥离净效应Δ=Y_t-Y_c-(Y_0-Y_c0)，含平行趋势检验。", "badges": ["cb-meth"], "children": [{"name": "趋势对比+置信区间", "sub": "图表输出", "layer": 4, "desc": "处理组vs对照组趋势对比，输出活动净效果。", "badges": ["cb-chart"]}]}, {"name": "E2-ps_match", "sub": "PSM倾向得分匹配", "layer": 3, "desc": "控制选择偏差，平衡性：标准化偏差<10%为合格。", "badges": ["cb-meth"], "children": [{"name": "PS分布+匹配前后", "sub": "图表输出", "layer": 4, "desc": "PS分布对比图，输出净效应。", "badges": ["cb-chart"]}]}, {"name": "E3-uplift_model", "sub": "Uplift增益模型", "layer": 3, "desc": "异质性处理效应估计，T-Learner/S-Learner，Qini系数+Top10%uplift。", "badges": ["cb-meth"], "children": [{"name": "Uplift曲线", "sub": "图表输出", "layer": 4, "desc": "Uplift曲线/Qini曲线，输出各分位人群增量效果。", "badges": ["cb-chart"]}]}]}, {"name": "F. 时序分析", "sub": "2模式", "layer": 2, "desc": "F1 STL趋势分解 · F2 异常检测", "badges": ["cb-pat"], "children": [{"name": "F1-seasonal_decompose", "sub": "STL三成分分解", "layer": 3, "desc": "Trend+Seasonal+Residual三成分，剔除周期看真实趋势。", "badges": ["cb-meth"], "children": [{"name": "三色拆解面积图", "sub": "图表输出", "layer": 4, "desc": "三色面积图（趋势/周期/残差），输出真实趋势方向。", "badges": ["cb-chart"]}]}, {"name": "F2-anomaly_detection", "sub": "多方法异常检测", "layer": 3, "desc": "支持3σ/IQR/Z-score/ESD，自动标记异常日期。", "badges": ["cb-meth"], "children": [{"name": "趋势图标红异常点", "sub": "图表输出", "layer": 4, "desc": "趋势图标红异常，输出日期清单。", "badges": ["cb-chart"]}]}]}, {"name": "G. 经营决策", "sub": "3模式", "layer": 2, "desc": "G1 杜邦ROE · G2 波士顿矩阵 · G3 盈亏平衡", "badges": ["cb-pat"], "children": [{"name": "G1-dupont_decompose", "sub": "ROE五因子杜邦拆解", "layer": 3, "desc": "ROE=净利率×资产周转×权益乘数，定位财务改善杠杆。", "badges": ["cb-meth"], "children": [{"name": "杜邦瀑布图", "sub": "图表输出", "layer": 4, "desc": "瀑布图，输出拖累/驱动ROE的因子。", "badges": ["cb-chart"]}]}, {"name": "G2-boston_matrix", "sub": "四象限矩阵", "layer": 3, "desc": "增长率×占有率：明星/金牛/问题/瘦狗四象限。", "badges": ["cb-meth"], "children": [{"name": "四象限气泡图", "sub": "图表输出", "layer": 4, "desc": "气泡图，输出资源配置建议。", "badges": ["cb-chart"]}]}, {"name": "G3-break_even_analysis", "sub": "盈亏平衡分析", "layer": 3, "desc": "固定成本/单位价格/单位变动成本三要素，输出盈亏平衡点和安全边际。", "badges": ["cb-meth"], "children": [{"name": "盈亏平衡图", "sub": "图表输出", "layer": 4, "desc": "盈亏平衡曲线图，输出平衡点和安全边际率。", "badges": ["cb-chart"]}]}]}, {"name": "H. 预测建模", "sub": "3模式", "layer": 2, "desc": "H1 随机森林 · H2 线性回归+VIF · H3 ROC/AUC", "badges": ["cb-pat"], "children": [{"name": "H1-random_forest", "sub": "随机森林", "layer": 3, "desc": "集成学习，分类/回归，返回特征重要性+OOB准确率。", "badges": ["cb-meth"], "children": [{"name": "特征重要性+散点图", "sub": "图表输出", "layer": 4, "desc": "重要性+预测vs实际散点图。", "badges": ["cb-chart"]}]}, {"name": "H2-linear_regression", "sub": "线性回归+VIF", "layer": 3, "desc": "VIF>10严重共线性，支持预测区间输出。", "badges": ["cb-meth"], "children": [{"name": "回归系数+预测区间", "sub": "图表输出", "layer": 4, "desc": "系数图+预测区间带。", "badges": ["cb-chart"]}]}, {"name": "H3-roc_analysis", "sub": "ROC/AUC分析", "layer": 3, "desc": "Logistic回归或其他分类器，计算ROC曲线和AUC值，找出最优阈值。", "badges": ["cb-meth"], "children": [{"name": "ROC曲线+AUC", "sub": "图表输出", "layer": 4, "desc": "ROC曲线图+AUC值标注，输出最优阈值和分类性能。", "badges": ["cb-chart"]}]}]}]}]}, {"name": "新场景Slot", "sub": "待生成", "layer": 1, "desc": "data-scientist 分析新业务场景后，自动在此沉淀新的L1 Skill。持续扩展L1业务Skill矩阵，覆盖更多业务场景。场景越多，超级Skill越强。", "badges": ["cb-skill", "cb-slot"], "children": []}]}]};
+
+var CW = 150, CH = 72, MAR = {top:28, right:28, bottom:28, left:28};
+var DUR = 450;
+var _uid = 0, zm = null, svg, gAll, root, treemap;
+
+function tc(l) { return ['l0','l1','l2','l3','l4'][l] || 'l0'; }
+function pc(l) { return ['pl0','pl1','pl2','pl3','pl4'][l] || 'pl0'; }
+
+function renderTree() {
+  d3.select('#tree-svg').selectAll('*').remove();
+  var W = document.getElementById('chart-wrapper').clientWidth;
+  var H = document.getElementById('chart-wrapper').clientHeight;
+  svg = d3.select('#tree-svg').attr('width', W).attr('height', H);
+  zm = d3.zoom().scaleExtent([.06, 2.5]).on('zoom', function(e) { gAll.attr('transform', e.transform); });
+  svg.call(zm);
+  gAll = svg.append('g').attr('transform', 'translate(' + W/2 + ',' + MAR.top + ')');
+  _uid = 0;
+  root = d3.hierarchy(TREE_DATA, function(d) { return d.collapsed ? null : (d.children || null); });
+  root.each(function(d) { d._uid = _uid++; d.x0 = 0; d.y0 = 0; });
+  function coll(d) { if (d.children) { d._children = d.children; d.children = null; } }
+  root.each(coll);
+  if (root.children) root.children.forEach(function(l1) {
+    if (l1.children) l1.children.forEach(function(l2) {
+      if (l2.children) { l2._children = l2.children; l2.children = null; }
+      if (l2._children) l2._children.forEach(function(l3) {
+        if (l3.children) { l3._children = l3.children; l3.children = null; }
+      });
+    });
+  });
+  treemap = d3.tree().nodeSize([CW + 22, CH + 55]);
+  update(root);
+  fitTree(900);
+  buildNodeList();
+}
+
+function fitTree(ms) {
+  if (!gAll || !zm) return;
+  var W = document.getElementById('chart-wrapper').clientWidth;
+  var H = document.getElementById('chart-wrapper').clientHeight;
+  setTimeout(function() {
+    var bb = gAll.node().getBBox();
+    if (!bb.width || !bb.height) return;
+    var sc = Math.min(W / (bb.width + 60), H / (bb.height + 60), 1) * 0.93;
+    var tx = W/2 - (bb.x + bb.width/2) * sc;
+    var ty = 36 - bb.y * sc;
+    svg.transition().duration(ms).call(zm.transform, d3.zoomIdentity.translate(tx, ty).scale(sc));
+  }, 100);
+}
+
+function nKey(d) { return d._uid; }
+function lKey(d) { return d.source._uid + '-' + d.target._uid; }
+function lkCl(d) {
+  var mx = Math.max(d.source.data.layer||0, d.target.data.layer||0);
+  return ['lk0','lk1','lk2','lk3','lk4'][mx] || 'lk0';
+}
+
+function cardHtml(d) {
+  var hasK = d.children || d._children;
+  var coll = d._children && !d.children;
+  var tog = hasK ? ('<div class="nc-toggle">' + (coll ? '+' : '\u2212') + '</div>') : '';
+  var layP = '<div class="pill ' + pc(d.data.layer||0) + '">L' + (d.data.layer||0) + '</div>';
+  var nm = '<div class="nc-name">' + d.data.name + '</div>';
+  var sub = d.data.sub ? ('<div class="nc-sub">' + d.data.sub + '</div>') : '';
+  var bHtml = '';
+  (d.data.badges||[]).forEach(function(b) {
+    if (b==='cb-skill') bHtml += '<span class="cbadge cb-skill">L1</span>';
+    else if (b==='cb-pat') bHtml += '<span class="cbadge cb-pat">路由</span>';
+    else if (b==='cb-meth') bHtml += '<span class="cbadge cb-meth">方法</span>';
+    else if (b==='cb-chart') bHtml += '<span class="cbadge cb-chart">图表</span>';
+    else if (b==='cb-slot') bHtml += '<span class="cbadge cb-slot">待扩展</span>';
+  });
+  if (bHtml) bHtml = '<div style="margin-top:3px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px">' + bHtml + '</div>';
+  return layP + nm + sub + bHtml + tog;
+}
+
+function update(src) {
+  var td = treemap(root);
+  var nodes = td.descendants(), links = td.links();
+  var lnk = gAll.selectAll('path.lk0,path.lk1,path.lk2,path.lk3,path.lk4').data(links, lKey);
+  lnk.enter().insert('path','g').attr('class', lkCl)
+    .attr('d', function() { var o = {x: src.x0||0, y: src.y0||0}; return 'M'+o.x+','+(o.y+CH/2)+'L'+o.x+','+(o.y+CH/2+8); })
+    .merge(lnk).transition().duration(DUR)
+    .attr('d', function(d) { var sy=d.source.y+CH/2, ty=d.target.y-CH/2, my=(sy+ty)/2; return 'M'+d.source.x+','+sy+'L'+d.source.x+','+my+'L'+d.target.x+','+my+'L'+d.target.x+','+ty; })
+    .attr('class', lkCl);
+  lnk.exit().transition().duration(DUR)
+    .attr('d', function() { var o = {x: src.x, y: src.y}; return 'M'+o.x+','+(o.y+CH/2)+'L'+o.x+','+(o.y+CH/2+8); }).remove();
+  var nd = gAll.selectAll('g.nd').data(nodes, nKey);
+  var ndE = nd.enter().append('g').attr('class','nd')
+    .attr('transform', 'translate('+(src.x0||0)+','+(src.y0||0)+')').style('opacity',0)
+    .on('click', function(event,d) {
+      event.stopPropagation();
+      if (d.children) { d._children = d.children; d.children = null; }
+      else if (d._children) { d.children = d._children; d._children = null; }
+      update(d); fitTree(DUR);
+    })
+    .on('mouseenter', function(event,d) {
+      var tip = document.getElementById('tooltip');
+      var names = ['data-scientist 超级入口','L1 业务Skill层','L2 分析导航 analytics-compass','L3 度量引擎 metric-engine','L4 数据叙事 storytelling'];
+      tip.innerHTML = '<div class="tt-title">' + d.data.name + (d.data.sub ? (' <span style="font-size:10px;color:var(--muted)">'+d.data.sub+'</span>') : '') + '</div><div class="tt-layer" style="color:var(--l'+(d.data.layer||0)+')">' + names[d.data.layer||0] + '</div><div class="tt-body">' + (d.data.desc||'') + '</div>';
+      tip.classList.add('show');
+    })
+    .on('mousemove', function(event) {
+      var tip = document.getElementById('tooltip');
+      tip.style.left = (event.clientX + 14) + 'px'; tip.style.top = (event.clientY - 10) + 'px';
+    })
+    .on('mouseleave', function() { document.getElementById('tooltip').classList.remove('show'); });
+  ndE.append('foreignObject')
+    .attr('width', CW+8).attr('height', CH+16)
+    .attr('x', -(CW+8)/2).attr('y', -(CH+16)/2+8).style('overflow','visible')
+    .append('xhtml:div').attr('class', function(d) { return 'node-card theme-' + tc(d.data.layer||0); })
+    .html(cardHtml);
+  var ndUp = ndE.merge(nd);
+  ndUp.transition().duration(DUR).attr('transform', function(d) { return 'translate('+d.x+','+d.y+')'; }).style('opacity',1);
+  ndUp.select('foreignObject div.node-card').attr('class', function(d) { return 'node-card theme-' + tc(d.data.layer||0); }).html(cardHtml);
+  nd.exit().transition().duration(DUR).attr('transform','translate('+src.x+','+src.y+')').style('opacity',0).remove();
+  nodes.forEach(function(d) { d.x0 = d.x; d.y0 = d.y; });
+}
+
+function buildNodeList() {
+  var list = document.getElementById('nodeList');
+  list.innerHTML = '';
+  function walk(d, depth) {
+    if (depth > 4) return;
+    var item = document.createElement('div');
+    item.className = 'nli';
+    var isSlot = (d.data.badges||[]).indexOf('cb-slot') >= 0;
+    var dot = document.createElement('span');
+    if (isSlot) { dot.className = 'slot-dot'; }
+    else { dot.className = 'dot'; dot.style.background = 'var(--l'+(d.data.layer||0)+')'; }
+    var txt = document.createElement('span'); txt.className = 'txt';
+    txt.textContent = d.data.name + (d.data.sub ? (' · '+d.data.sub) : '');
+    var lay = document.createElement('span'); lay.className = 'lay'; lay.textContent = 'L'+(d.data.layer||0);
+    item.appendChild(dot); item.appendChild(txt); item.appendChild(lay);
+    item.addEventListener('click', function() {
+      document.querySelectorAll('.nli.active').forEach(function(el){ el.classList.remove('active'); });
+      item.classList.add('active');
+      if (!gAll) return;
+      var found = null;
+      gAll.selectAll('g.nd').each(function(n) { if (n._uid === d._uid) found = n; });
+      if (found) {
+        var W = document.getElementById('chart-wrapper').clientWidth;
+        var H = document.getElementById('chart-wrapper').clientHeight;
+        svg.transition().duration(400).call(zm.transform,
+          d3.zoomIdentity.translate(W/2-found.x, H/2-found.y).scale(1.0));
+      }
+    });
+    list.appendChild(item);
+    if (d.children) d.children.forEach(function(c){ walk(c, depth+1); });
+    if (d._children) d._children.forEach(function(c){ walk(c, depth+1); });
+  }
+  if (root.children) root.children.forEach(function(c){ walk(c, 1); });
+  if (root._children) root._children.forEach(function(c){ walk(c, 1); });
+}
+
+window.addEventListener('resize', function() { clearTimeout(window._rt); window._rt = setTimeout(renderTree, 250); });
+if (document.readyState === 'complete') renderTree();
+else window.addEventListener('load', renderTree);
+</script>
+</body>
+</html>

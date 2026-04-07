@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>data-scientist-core v1.3 全景图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f1a; color: #e8e8f0; min-height: 100vh; padding: 2rem; }
+  .header { text-align: center; margin-bottom: 2rem; }
+  .header h1 { font-size: 2rem; color: #0984e3; margin-bottom: 0.5rem; }
+  .header p { color: #636e72; font-size: 0.9rem; }
+  .version { display: inline-block; background: linear-gradient(135deg, #0984e3, #6c5ce7); color: white; padding: 0.3rem 1rem; border-radius: 2rem; font-size: 0.8rem; margin-top: 0.5rem; }
+  .architecture { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; max-width: 1200px; margin: 0 auto; }
+  .layer { background: #1a1a2e; border-radius: 1rem; padding: 1.2rem; border: 1px solid #2d3436; }
+  .layer-l1 { border-top: 3px solid #00cec9; }
+  .layer-l2 { border-top: 3px solid #0984e3; }
+  .layer-l3 { border-top: 3px solid #6c5ce7; }
+  .layer-l4 { border-top: 3px solid #fdcb6e; }
+  .layer-title { font-size: 0.75rem; color: #636e72; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .layer-name { font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; }
+  .l1 .layer-name { color: #00cec9; }
+  .l2 .layer-name { color: #0984e3; }
+  .l3 .layer-name { color: #a29bfe; }
+  .l4 .layer-name { color: #fdcb6e; }
+  .module { background: #16213e; border-radius: 0.5rem; padding: 0.7rem; margin-bottom: 0.6rem; border: 1px solid #0f3460; }
+  .module-name { font-size: 0.8rem; color: #74b9ff; font-weight: 600; margin-bottom: 0.3rem; }
+  .module-count { font-size: 0.65rem; color: #b2bec3; background: #0f3460; display: inline-block; padding: 0.1rem 0.4rem; border-radius: 1rem; margin-left: 0.3rem; }
+  .method { font-size: 0.7rem; color: #dfe6e9; padding: 0.15rem 0; display: flex; align-items: center; gap: 0.4rem; }
+  .method::before { content: '·'; color: #636e72; }
+  .arrow { text-align: center; color: #0984e3; font-size: 1.5rem; padding: 0.5rem; }
+  .summary { max-width: 1200px; margin: 2rem auto 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .stat { background: #1a1a2e; border-radius: 0.8rem; padding: 1rem; text-align: center; border: 1px solid #2d3436; }
+  .stat-n { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #0984e3, #6c5ce7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .stat-label { font-size: 0.75rem; color: #636e72; margin-top: 0.3rem; }
+  .footer { text-align: center; margin-top: 2rem; color: #636e72; font-size: 0.75rem; }
+  .highlight { background: linear-gradient(135deg, #0984e3, #6c5ce7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>data-scientist-core</h1>
+  <p>字节3-1 / 阿里P8数据科学家核心分析能力 · 四层架构</p>
+  <span class="version">v1.3 · 2026-04-04</span>
+</div>
+
+<div class="summary">
+  <div class="stat"><div class="stat-n">32</div><div class="stat-label">L3 原子方法</div></div>
+  <div class="stat"><div class="stat-n">26</div><div class="stat-label">L2 分析模式</div></div>
+  <div class="stat"><div class="stat-n">4</div><div class="stat-label">层次架构</div></div>
+  <div class="stat"><div class="stat-n">11</div><div class="stat-label">功能模块</div></div>
+</div>
+
+<div class="architecture" style="margin-top:2rem;">
+  <!-- L1: 业务场景 -->
+  <div class="layer l1">
+    <div class="layer-title">Layer 1</div>
+    <div class="layer-name">业务场景层</div>
+    <div class="module">
+      <div class="module-name">输入</div>
+      <div class="method">自然语言分析目标</div>
+      <div class="method">原始业务数据</div>
+      <div class="method">L2 模式路由</div>
+    </div>
+    <div class="module">
+      <div class="module-name">L1 路由</div>
+      <div class="method">意图识别</div>
+      <div class="method">场景匹配</div>
+      <div class="method">参数提取</div>
+    </div>
+  </div>
+
+  <!-- L2: 分析导航 -->
+  <div class="layer l2">
+    <div class="layer-title">Layer 2</div>
+    <div class="layer-name">分析导航（26模式）</div>
+    <div class="module">
+      <div class="module-name">归因分析</div>
+      <div class="method">attribution · lmdi · chain</div>
+    </div>
+    <div class="module">
+      <div class="module-name">因果推断</div>
+      <div class="method">did · psm · uplift</div>
+    </div>
+    <div class="module">
+      <div class="module-name">对比分析</div>
+      <div class="method">ttest · pareto · stratified</div>
+    </div>
+    <div class="module">
+      <div class="module-name">用户研究</div>
+      <div class="method">clustering · rfm · cohort</div>
+    </div>
+    <div class="module">
+      <div class="module-name">预测建模</div>
+      <div class="method">regression · rf · logistic</div>
+    </div>
+    <div class="module">
+      <div class="module-name">A/B测试</div>
+      <div class="method">ab_ttest · ab_chisquare · ab_power</div>
+    </div>
+    <div class="module">
+      <div class="module-name">漏斗 &amp; 经营</div>
+      <div class="method">funnel · boston · dupont · break_even</div>
+    </div>
+    <div class="module">
+      <div class="module-name">时序 &amp; 异常</div>
+      <div class="method">stl · anomaly</div>
+    </div>
+  </div>
+
+  <!-- L3: 度量引擎 -->
+  <div class="layer l3">
+    <div class="layer-title">Layer 3</div>
+    <div class="layer-name">度量引擎（32方法）</div>
+    <div class="module"><div class="module-name">Precheck <span class="module-count">4</span></div>
+      <div class="method">check_missing / variance / sample_size / distribution</div>
+    </div>
+    <div class="module"><div class="module-name">Attribution <span class="module-count">4</span></div>
+      <div class="method">delta / lmdi / chain / stratified</div>
+    </div>
+    <div class="module"><div class="module-name">FunnelAnalysis <span class="module-count">2</span></div>
+      <div class="method">funnel_conversion / retention_cohort</div>
+    </div>
+    <div class="module"><div class="module-name">Comparison <span class="module-count">3</span></div>
+      <div class="method">ttest_independent / pareto / stratified</div>
+    </div>
+    <div class="module"><div class="module-name">CausalInference <span class="module-count">3</span></div>
+      <div class="method">did / psm_matching / uplift_modeling</div>
+    </div>
+    <div class="module"><div class="module-name">UserResearch <span class="module-count">3</span></div>
+      <div class="method">kmeans_clustering / rfm_analysis / cohort_retention</div>
+    </div>
+    <div class="module"><div class="module-name">Prediction <span class="module-count">3</span></div>
+      <div class="method">linear_regression_with_vif / rf / logistic_regression</div>
+    </div>
+    <div class="module"><div class="module-name">ABTest <span class="module-count">3</span></div>
+      <div class="method">ab_test_ttest / ab_test_chisquare / ab_test_power</div>
+    </div>
+    <div class="module"><div class="module-name">TimeSeries <span class="module-count">2</span></div>
+      <div class="method">stl_decomposition / anomaly_detection</div>
+    </div>
+    <div class="module"><div class="module-name">Business <span class="module-count">3</span></div>
+      <div class="method">boston_matrix / dupont_roe / break_even</div>
+    </div>
+    <div class="module"><div class="module-name">CrossValidation <span class="module-count">2</span></div>
+      <div class="method">validate_attribution / validate_clustering</div>
+    </div>
+  </div>
+
+  <!-- L4: 数据叙事 -->
+  <div class="layer l4">
+    <div class="layer-title">Layer 4</div>
+    <div class="layer-name">数据叙事</div>
+    <div class="module">
+      <div class="module-name">自动可视化</div>
+      <div class="method">归因图（柱状图）</div>
+      <div class="method">DID平行趋势图</div>
+      <div class="method">聚类雷达图</div>
+      <div class="method">帕累托图</div>
+      <div class="method">留存热力图</div>
+    </div>
+    <div class="module">
+      <div class="module-name">洞察生成</div>
+      <div class="method">核心结论（3条）</div>
+      <div class="method">行动建议</div>
+      <div class="method">风险提示</div>
+    </div>
+    <div class="module">
+      <div class="module-name">输出格式</div>
+      <div class="method">JSON结构化结果</div>
+      <div class="method">PNG图表文件</div>
+      <div class="method">洞察文本</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  data-scientist-core v1.3 · <span class="highlight">32个L3方法</span> · 26个L2模式 · 四层架构<br/>
+  对标字节3-1 / 阿里P8数据科学家能力标准
+</div>
+</body>
+</html>
