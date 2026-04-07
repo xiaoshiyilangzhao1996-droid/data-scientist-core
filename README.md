@@ -1,68 +1,59 @@
-# data-scientist-core v1.3
+# 数据科学家核心 Skill
 
-**字节3-1/阿里P8数据科学家核心分析能力 · 32个L3方法 · 27个L2模式 · 4层架构**
+> **data-scientist-core** — 对标字节3-1级 / 阿里P8数据科学家的AI数据分析引擎。
 
----
+## 核心理念
 
-## 是什么
+知道用哪个方法，这叫知识。
+知道在什么情况下用哪个方法，这叫判断力。
+判断力，是方法论真正能给你的东西。
 
-四层架构的 AI 数据分析引擎。将分析任务（自然语言）分解为具体分析模式，再调用标准化度量方法，输出结果 + 可视化 + 洞察。
+## 核心能力
 
-## 快速开始
+- **四层架构**：L1业务场景 → L2分析导航（27个模式）→ L3度量引擎（32个方法）→ L4数据叙事（可视化+洞察）
+- **32种分析方法**：归因（Delta/LMDI/链式）· DID双差分 · A/B测试 · 聚类 · 回归 · 随机森林 · STL时序 · 波士顿矩阵 · 杜邦ROE · 功效分析 · PSM倾向得分 · Uplift增益模型 …
+- **输入**：数据 + 分析目标 → **输出**：可视化报告 + 业务洞察 + 行动建议
+- **避坑指南**：每种方法的常见错误、选型陷阱、业务场景适配
+
+## 安装
 
 ```bash
+git clone https://github.com/xiaoshiyilangzhao1996-droid/data-scientist-core.git \
+  ~/.openclaw/workspace/skills/data-scientist-core
+
+cd ~/.openclaw/workspace/skills/data-scientist-core
 pip install -r requirements.txt
 ```
+
+## 快速使用
 
 ```python
 from data_scientist_core import DataScientistCore
 
-ds = DataScientistCore(output_dir='./output')
+ds = DataScientistCore()
 
-# 示例：渠道GMV归因
-import pandas as pd
-df = pd.DataFrame({
-    'channel': ['APP','APP','小程序','小程序','H5','H5'],
-    'month': ['2026-01','2026-02','2026-01','2026-02','2026-01','2026-02'],
-    'GMV': [100000,85000,80000,75000,30000,25000]
-})
-result = ds.attribution_analysis(df, 'GMV', 'channel', 'month')
-print(result['data'])
+result = ds.analyze(
+    df=df,
+    goal="分析GMV下降原因",
+    analysis_type='attribution',
+    params={'value_col': 'gmv', 'group_col': 'channel'}
+)
+
+print(result['insight'])   # 业务洞察
+print(result['chart'])     # 图表路径
 ```
 
-## 架构
+## 典型场景
 
-```
-用户（自然语言）→ L1业务场景 → L2分析导航（27模式）→ L3度量引擎（32方法）→ L4数据叙事（可视化+洞察）
-```
+| 场景 | 推荐模式 |
+|------|---------|
+| 为什么指标跌了/涨了 | `attribution` / `lmdi` |
+| 活动/改版有没有效 | `did` |
+| A/B测试结果判断 | `ab_ttest` / `ab_chisquare` |
+| 用户如何分群 | `clustering` |
+| 产品组合健康度 | `boston` |
+| 时序趋势与异常 | `stl` / `anomaly` |
 
-## L3 方法一览
+---
 
-| 模块 | 方法数 | 核心功能 |
-|------|--------|---------|
-| Precheck | 4 | 缺失值、方差、样本量、分布 |
-| Attribution | 4 | Delta、LMDI、链式、分层归因 |
-| FunnelAnalysis | 2 | 漏斗转化、同期群留存 |
-| Comparison | 3 | t检验、帕累托ABC、分层对比 |
-| CausalInference | 3 | DID、PSM、Uplift |
-| UserResearch | 3 | K-Means聚类、RFM、同期群分析 |
-| Prediction | 3 | 线性回归+VIF、随机森林、逻辑回归 |
-| ABTest | 3 | t检验、卡方、功效分析 |
-| TimeSeries | 2 | STL分解、异常检测 |
-| Business | 3 | 波士顿矩阵、杜邦ROE、盈亏平衡 |
-| CrossValidation | 2 | 归因稳健性、聚类有效性 |
-| **合计** | **32** | |
-
-## 避坑指南
-
-见 `anti-patterns.md`
-
-## 依赖
-
-- pandas, numpy, scipy, scikit-learn, statsmodels, matplotlib
-
-## 自测
-
-```bash
-python scripts/data_scientist_core.py
-```
+*适合数据分析师、数据产品经理、策略运营*
