@@ -1,4 +1,4 @@
-# data-scientist-core v1.3
+# data-scientist-core v1.4
 
 **对标字节3-1级/阿里P8数据科学家的AI数据分析核心引擎**
 
@@ -7,6 +7,32 @@
 ## 定位
 
 四层架构数据分析引擎。输入数据+分析目标，输出可视化报告+洞察+行动建议。
+
+**前置要求**：需要Python环境 + pandas/numpy/scipy/scikit-learn/statsmodels依赖安装。仅支持结构化CSV数据（Sheet/L4叙事层）。
+
+---
+
+## 快速决策树（第一关，先问自己这3个问题）
+
+遇到分析需求时，按顺序问：
+
+**① 你想知道什么？**
+
+| 目标 | 分析类型 | 调用的便捷方法 |
+|------|---------|--------------|
+| 哪个因子导致变化了 | 归因分析 | `ds.attribution_analysis()` |
+| 活动/政策真实有效吗 | 因果推断 | `ds.did_analysis()` |
+| 用户怎么分层/分群 | 用户研究 | `ds.clustering_analysis()` |
+| 怎么比较两组差异 | 对比分析 | `ds.ab_test()` |
+| 哪个渠道/产品最关键 | 帕累托 | `ds.pareto_analysis()` |
+| 转化哪里漏了 | 漏斗分析 | `ds.funnel_analysis()` |
+| 时间趋势怎么样 | 时序分解 | `ds.stl_decomposition()` |
+| 有没有异常值 | 异常检测 | `ds.anomaly_detection()` |
+| 产品组合健康吗 | 波士顿矩阵 | `ds.boston_analysis()` |
+| 卖多少回本 | 盈亏平衡 | `ds.break_even_analysis()` |
+| ROE驱动因子是什么 | 杜邦分析 | `ds.dupont_analysis()` |
+
+不知道选哪个 → 用 `ds.analyze(df, goal="一句话描述你的问题", analysis_type=None)` 自动路由
 
 ---
 
@@ -192,6 +218,10 @@ if not check['pass']:
 
 ## 依赖
 
+```bash
+pip install pandas numpy scipy scikit-learn statsmodels matplotlib reportlab openpyxl
+```
+
 ```
 pandas>=1.5.0
 numpy>=1.23.0
@@ -203,9 +233,47 @@ reportlab>=4.0.0
 openpyxl>=3.0.0
 ```
 
+**前置要求说明**：本引擎面向有Python基础、了解基本统计概念（如均值、方差、p值）的用户设计。零基础用户建议先了解：归因分析（Delta/LMDI）、t检验、A/B测试、P值的基本概念。
+
+**数据格式**：仅支持结构化CSV/XLSX数据（含表头，第一行为字段名）。不支持非结构化数据（文本/图片/日志）。
+
+---
+
+## 与LangChain/Agent框架集成
+
+```python
+# 作为LangChain Tool使用
+from langchain.agents import initialize_agent, Tool
+from data_scientist_core import DataScientistCore
+
+ds = DataScientistCore()
+
+analysis_tool = Tool(
+    name="数据分析",
+    func=lambda input: str(ds.analyze(
+        df=pd.read_csv(input['file']),
+        goal=input['goal'],
+        analysis_type=input.get('type')
+    )),
+    description="当用户提供了CSV数据并询问分析问题时使用。输入包含goal和可选的analysis_type。"
+)
+
+agent = initialize_agent(
+    [analysis_tool],
+    llm=your_llm,
+    agent="zero-shot-react-description"
+)
+```
+
 ---
 
 ## 版本历史
+
+**v1.4**（2026-04-08）
+- 新增：快速决策树（11种场景入口对照表）
+- 新增：LangChain集成示例
+- 明确：CSV-only限制、数据前置要求说明
+- 改进：便捷方法示例补充
 
 **v1.3**（2026-04-04）
 - 新增：FunnelAnalysis · ABTest · TimeSeries · Business
