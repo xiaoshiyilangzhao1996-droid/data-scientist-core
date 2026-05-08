@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """
-data-scientist-core 核心入口 v1.3
-四层架构：L1业务场景 · L2分析导航(26模式) · L3度量引擎(26方法) · L4数据叙事
+data-scientist-core 核心入口 v1.5
+四层架构：L1业务场景 · L2分析导航(27模式) · L3度量引擎(32方法) · L4数据叙事
 
-v1.3新增：
+v1.5新增（2026-04-13）：
+- 修复generate_report bug：正确提取result['data']而非传递整个字典
+- 新增stl_decomposition()便捷方法
+- 新增anomaly_detection()便捷方法
+- 补全L2导航表（补齐缺失的9个分析模式）
+
+v1.4新增：
+- load_goal()：自动识别并提取PDF/TXT/MD/Word文件内容
 - FunnelAnalysis（漏斗转化、同期群留存）
 - ABTest（t检验/卡方/功效分析）
 - TimeSeries（STL分解、异常检测）
@@ -39,6 +46,72 @@ class DataScientistCore:
         self.cross_validation = CrossValidation()
         self.storytelling = Storytelling(output_dir)
 
+    def load_goal(self, goal: str) -> str:
+        """
+        如果goal是一个文件路径（PDF/TXT/MD），则提取文件内容。
+        否则直接返回goal字符串。
+
+        支持格式：
+          - .pdf  → PDF文字提取（pdfminer或pymupdf）
+          - .txt  → 纯文本
+          - .md   → Markdown（当纯文本处理）
+          - .docx → Word文档（python-docx）
+          - .csv  → 读取为字符串
+        """
+        if not isinstance(goal, str):
+            return str(goal)
+
+        path = goal.strip()
+        is_path = (
+            os.path.isfile(path) or
+            (len(path) < 512 and any(path.endswith(ext) for ext in ['.pdf', '.txt', '.md', '.markdown', '.docx', '.csv']))
+        )
+
+        if not is_path:
+            return goal
+
+        if not os.path.isfile(path):
+            return goal
+
+        ext = os.path.splitext(path)[1].lower()
+
+        if ext == '.pdf':
+            try:
+                from pdfminer.high_level import extract_text
+                text = extract_text(path)
+                return text.strip() if text else goal
+            except ImportError:
+                try:
+                    import fitz
+                    doc = fitz.open(path)
+                    pages = []
+                    for page in doc:
+                        pages.append(page.get_text())
+                    return '\n'.join(pages).strip()
+                except ImportError:
+                    return f"[PDF文件存在但无法解析，请安装pdfminer或pymupdf: {path}]"
+            except Exception as e:
+                return f"[PDF解析失败: {e}]"
+
+        elif ext in ('.txt', '.md', '.markdown', '.csv'):
+            try:
+                with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                    return f.read().strip()
+            except Exception as e:
+                return f"[文件读取失败: {e}]"
+
+        elif ext == '.docx':
+            try:
+                from docx import Document
+                doc = Document(path)
+                return '\n'.join([p.text for p in doc.paragraphs]).strip()
+            except ImportError:
+                return f"[docx解析需要python-docx库: {path}]"
+            except Exception as e:
+                return f"[docx解析失败: {e}]"
+
+        return goal
+
     def run_precheck(self, df: pd.DataFrame, check_normal: bool = False) -> Dict:
         results = {
             'missing': self.precheck.check_missing(df),
@@ -57,7 +130,9 @@ class DataScientistCore:
                 analysis_type: str, params: Dict,
                 run_precheck: bool = True,
                 generate_report: bool = True) -> Dict:
-        result = {'goal': goal, 'analysis_type': analysis_type, 'params': params}
+        # 自动识别并提取PDF/TXT/MD等文件内容
+        goal_text = self.load_goal(goal)
+        result = {'goal': goal_text, 'analysis_type': analysis_type, 'params': params}
         if run_precheck:
             result['precheck'] = self.run_precheck(df)
         if analysis_type == 'attribution':
@@ -179,6 +254,18 @@ class DataScientistCore:
         return self.analyze(df=df, goal="盈亏平衡分析", analysis_type='break_even',
                           params={'fixed_cost_col': fixed_cost_col,
                                   'variable_cost_col': variable_cost_col, 'price_col': price_col})
+
+    def stl_decomposition(self, df: pd.DataFrame, date_col: str,
+                          value_col: str, period: int = 12) -> Dict:
+        """STL时序分解：趋势+季节+残差"""
+        return self.analyze(df=df, goal="时序趋势分解", analysis_type='stl',
+                          params={'date_col': date_col, 'value_col': value_col, 'period': period})
+
+    def anomaly_detection(self, df: pd.DataFrame, value_col: str,
+                           method: str = 'iqr') -> Dict:
+        """异常值检测（IQR / Z-score）"""
+        return self.analyze(df=df, goal="异常值检测", analysis_type='anomaly',
+                          params={'value_col': value_col, 'method': method})
 
 
 if __name__ == '__main__':

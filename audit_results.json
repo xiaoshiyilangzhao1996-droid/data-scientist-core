@@ -1,0 +1,268 @@
+{
+  "project_root": "/root/.openclaw/workspace/skills/data-scientist-core",
+  "total_py_files": 8,
+  "parse_errors": [],
+  "methods_per_file": {
+    "audit_check.py": 14,
+    "examples/01_gmv_attribution/run_example.py": 0,
+    "examples/02_did_causal_inference/run_example.py": 0,
+    "examples/03_user_clustering/run_example.py": 0,
+    "scripts/data_scientist_core.py": 14,
+    "scripts/l2_router.py": 4,
+    "scripts/l3_engine.py": 32,
+    "scripts/l4_storytelling.py": 8
+  },
+  "public_methods_per_file": {
+    "audit_check.py": {
+      "functions": [
+        "audit_file",
+        "extract_l2_l3_methods",
+        "extract_l2_pattern_count",
+        "extract_l3_engine_methods",
+        "main",
+        "parse_claimed_counts",
+        "py_files"
+      ],
+      "methods": [
+        "ImportUsageCollector.visit_Name",
+        "PublicDefCollector.generic_visit",
+        "PublicDefCollector.visit_AsyncFunctionDef",
+        "PublicDefCollector.visit_ClassDef",
+        "PublicDefCollector.visit_FunctionDef",
+        "PublicDefCollector.visit_Import",
+        "PublicDefCollector.visit_ImportFrom"
+      ]
+    },
+    "examples/01_gmv_attribution/run_example.py": {
+      "functions": [],
+      "methods": []
+    },
+    "examples/02_did_causal_inference/run_example.py": {
+      "functions": [],
+      "methods": []
+    },
+    "examples/03_user_clustering/run_example.py": {
+      "functions": [],
+      "methods": []
+    },
+    "scripts/data_scientist_core.py": {
+      "functions": [],
+      "methods": [
+        "DataScientistCore.ab_test",
+        "DataScientistCore.analyze",
+        "DataScientistCore.anomaly_detection",
+        "DataScientistCore.attribution_analysis",
+        "DataScientistCore.boston_analysis",
+        "DataScientistCore.break_even_analysis",
+        "DataScientistCore.clustering_analysis",
+        "DataScientistCore.did_analysis",
+        "DataScientistCore.dupont_analysis",
+        "DataScientistCore.funnel_analysis",
+        "DataScientistCore.load_goal",
+        "DataScientistCore.pareto_analysis",
+        "DataScientistCore.run_precheck",
+        "DataScientistCore.stl_decomposition"
+      ]
+    },
+    "scripts/l2_router.py": {
+      "functions": [
+        "bm25_score"
+      ],
+      "methods": [
+        "SemanticRouter.explain",
+        "SemanticRouter.route",
+        "SemanticRouter.route_group"
+      ]
+    },
+    "scripts/l3_engine.py": {
+      "functions": [],
+      "methods": [
+        "ABTest.ab_test_chisquare",
+        "ABTest.ab_test_power",
+        "ABTest.ab_test_ttest",
+        "Attribution.chain_attribution",
+        "Attribution.delta_attribution",
+        "Attribution.lmdi_decompose",
+        "Attribution.stratified_attribution",
+        "Business.boston_matrix",
+        "Business.break_even",
+        "Business.dupont_roe",
+        "CausalInference.difference_in_differences",
+        "CausalInference.psm_matching",
+        "CausalInference.uplift_modeling",
+        "Comparison.pareto_analysis",
+        "Comparison.stratified_comparison",
+        "Comparison.ttest_independent",
+        "CrossValidation.validate_attribution",
+        "CrossValidation.validate_clustering",
+        "FunnelAnalysis.funnel_conversion",
+        "FunnelAnalysis.retention_cohort",
+        "Precheck.check_distribution",
+        "Precheck.check_missing",
+        "Precheck.check_sample_size",
+        "Precheck.check_variance",
+        "Prediction.linear_regression_with_vif",
+        "Prediction.logistic_regression",
+        "Prediction.random_forest_with_importance",
+        "TimeSeries.anomaly_detection",
+        "TimeSeries.stl_decomposition",
+        "UserResearch.cohort_retention",
+        "UserResearch.kmeans_clustering",
+        "UserResearch.rfm_analysis"
+      ]
+    },
+    "scripts/l4_storytelling.py": {
+      "functions": [],
+      "methods": [
+        "Storytelling.generate_insight_attribution",
+        "Storytelling.generate_insight_clustering",
+        "Storytelling.generate_insight_did",
+        "Storytelling.generate_report",
+        "Storytelling.plot_attribution",
+        "Storytelling.plot_clustering",
+        "Storytelling.plot_did",
+        "Storytelling.plot_pareto"
+      ]
+    }
+  },
+  "unused_imports": {
+    "audit_check.py": [
+      "from typing import Tuple"
+    ],
+    "scripts/data_scientist_core.py": [
+      "from typing import Optional",
+      "from typing import Tuple",
+      "from typing import Union"
+    ],
+    "scripts/l2_router.py": [
+      "from typing import Tuple",
+      "from dataclasses import field",
+      "import sys"
+    ],
+    "scripts/l4_storytelling.py": [
+      "from typing import Optional",
+      "from typing import Union"
+    ]
+  },
+  "l2_router_l3_engine_consistency": {
+    "l2_referenced_methods": [
+      "CUPED_variance_reduction",
+      "abtest_full_analysis",
+      "anomaly_detection",
+      "between_within_decompose",
+      "boston_matrix",
+      "break_even_analysis",
+      "chain_decompose",
+      "cohort_analysis",
+      "delta_attribution",
+      "did_estimate",
+      "dupont_decompose",
+      "effect_size_cohens_d",
+      "funnel_analysis",
+      "kmeans_clustering",
+      "linear_regression",
+      "lmdi_decompose",
+      "logistic_regression",
+      "multiple_testing_correction",
+      "pareto_analysis",
+      "ps_match",
+      "ps_weighting",
+      "random_forest",
+      "roc_analysis",
+      "seasonal_decompose",
+      "sensitivity_analysis",
+      "sequential_test",
+      "ttest_independent"
+    ],
+    "l3_available_methods": [
+      "ab_test_chisquare",
+      "ab_test_power",
+      "ab_test_ttest",
+      "anomaly_detection",
+      "boston_matrix",
+      "break_even",
+      "chain_attribution",
+      "check_distribution",
+      "check_missing",
+      "check_sample_size",
+      "check_variance",
+      "cohort_retention",
+      "delta_attribution",
+      "difference_in_differences",
+      "dupont_roe",
+      "funnel_conversion",
+      "kmeans_clustering",
+      "linear_regression_with_vif",
+      "lmdi_decompose",
+      "logistic_regression",
+      "pareto_analysis",
+      "psm_matching",
+      "random_forest_with_importance",
+      "retention_cohort",
+      "rfm_analysis",
+      "stl_decomposition",
+      "stratified_attribution",
+      "stratified_comparison",
+      "ttest_independent",
+      "uplift_modeling",
+      "validate_attribution",
+      "validate_clustering"
+    ],
+    "missing_in_l3": [
+      "CUPED_variance_reduction",
+      "abtest_full_analysis",
+      "between_within_decompose",
+      "break_even_analysis",
+      "chain_decompose",
+      "cohort_analysis",
+      "did_estimate",
+      "dupont_decompose",
+      "effect_size_cohens_d",
+      "funnel_analysis",
+      "linear_regression",
+      "multiple_testing_correction",
+      "ps_match",
+      "ps_weighting",
+      "random_forest",
+      "roc_analysis",
+      "seasonal_decompose",
+      "sensitivity_analysis",
+      "sequential_test"
+    ],
+    "extra_in_l3_not_routed": [
+      "ab_test_chisquare",
+      "ab_test_power",
+      "ab_test_ttest",
+      "break_even",
+      "chain_attribution",
+      "check_distribution",
+      "check_missing",
+      "check_sample_size",
+      "check_variance",
+      "cohort_retention",
+      "difference_in_differences",
+      "dupont_roe",
+      "funnel_conversion",
+      "linear_regression_with_vif",
+      "psm_matching",
+      "random_forest_with_importance",
+      "retention_cohort",
+      "rfm_analysis",
+      "stl_decomposition",
+      "stratified_attribution",
+      "stratified_comparison",
+      "uplift_modeling",
+      "validate_attribution",
+      "validate_clustering"
+    ]
+  },
+  "skill_claims": {
+    "l2_modes_claimed": 27,
+    "l3_methods_claimed": 32
+  },
+  "actual_counts": {
+    "l2_modes_actual": 27,
+    "l2_referenced_method_names_actual": 27,
+    "l3_methods_actual": 32
+  }
+}

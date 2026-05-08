@@ -6,15 +6,19 @@ L3 度量引擎 v1.3 - 26个方法（已全部实现并测试）
 import pandas as pd
 import numpy as np
 from scipy import stats
+from scipy.stats import rankdata
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import cross_val_score
 from sklearn.metrics import silhouette_score
+from statsmodels.formula.api import ols
+from statsmodels.stats.anova import anova_lm
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.tools.tools import add_constant
 from typing import Dict, List, Tuple
+import math
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -193,6 +197,145 @@ class Comparison:
                 results[str(strat)] = {**r, "groups": keys}
             except Exception: pass
         return results
+
+    @staticmethod
+    def mann_whitney_u_test(group1, group2) -> Dict:
+        g1 = np.array(group1, dtype=float); g1 = g1[np.isfinite(g1)]
+        g2 = np.array(group2, dtype=float); g2 = g2[np.isfinite(g2)]
+        if len(g1) < 2 or len(g2) < 2: raise ValueError("每组至少需要2个有效样本")
+        u_stat, p_val = stats.mannwhitneyu(g1, g2, alternative='two-sided')
+        n1, n2 = len(g1), len(g2)
+        combined = np.concatenate([g1, g2]); n = len(combined)
+        ranks = rankdata(combined)
+        r1 = float(ranks[:n1].sum())
+        u1 = r1 - n1 * (n1 + 1) / 2
+        u = min(u1, n1 * n2 - u1)
+        mean_u = n1 * n2 / 2
+        _, counts = np.unique(combined, return_counts=True)
+        tie_term = float(np.sum(counts**3 - counts))
+        if n > 1:
+            sigma_u = np.sqrt((n1 * n2 / 12.0) * ((n + 1) - tie_term / (n * (n - 1))))
+        else:
+            sigma_u = 0.0
+        z = float((u - mean_u) / sigma_u) if sigma_u > 0 else 0.0
+        effect_r = float(z / np.sqrt(n)) if n > 0 else 0.0
+        return {"u_statistic": round(float(u_stat), 4), "p_value": round(float(p_val), 4),
+                "effect_size_r": round(effect_r, 4), "significant": float(p_val) < 0.05,
+                "message": f"Mann-Whitney U检验p={float(p_val):.4f}（{'显著' if p_val<0.05 else '不显著'}）"}
+
+    @staticmethod
+    def kruskal_wallis_test(*groups) -> Dict:
+        clean_groups = []
+        for g in groups:
+            arr = np.array(g, dtype=float); arr = arr[np.isfinite(arr)]
+            if len(arr) == 0: continue
+            clean_groups.append(arr)
+        if len(clean_groups) < 2: raise ValueError("至少需要2组有效样本")
+        h_stat, p_val = stats.kruskal(*clean_groups)
+        df_val = len(clean_groups) - 1
+        return {"h_statistic": round(float(h_stat), 4), "p_value": round(float(p_val), 4),
+                "df": int(df_val), "significant": float(p_val) < 0.05,
+                "n_groups": len(clean_groups),
+                "message": f"Kruskal-Wallis检验H={float(h_stat):.3f}, p={float(p_val):.4f}"}
+
+    @staticmethod
+    def anova_oneway(df: pd.DataFrame, value_col: str, group_col: str) -> Dict:
+        if value_col not in df.columns or group_col not in df.columns: raise ValueError("列不存在")
+        sub = df[[value_col, group_col]].dropna()
+        grouped = []
+        groups_summary = []
+        normality_pass = True
+        for g_name, g_df in sub.groupby(group_col):
+            values = g_df[value_col].astype(float).values
+            if len(values) < 5: raise ValueError(f"分组 {g_name} 样本不足（n={len(values)}，要求>=5）")
+            shapiro_p = float(stats.shapiro(values).pvalue)
+            normality_pass = normality_pass and (shapiro_p > 0.05)
+            grouped.append(values)
+            groups_summary.append({
+                "group": str(g_name),
+                "n": int(len(values)),
+                "mean": round(float(np.mean(values)), 4),
+                "std": round(float(np.std(values, ddof=1)), 4),
+                "shapiro_p": round(shapiro_p, 4)
+            })
+        if len(grouped) < 2: raise ValueError("至少需要2个分组")
+        levene_p = float(stats.levene(*grouped).pvalue)
+        f_stat, p_val = stats.f_oneway(*grouped)
+        overall_mean = float(sub[value_col].astype(float).mean())
+        ss_between = float(sum(len(g) * (float(np.mean(g)) - overall_mean) ** 2 for g in grouped))
+        ss_total = float(sum(np.sum((g - overall_mean) ** 2) for g in grouped))
+        eta_squared = float(ss_between / ss_total) if ss_total > 0 else 0.0
+        return {"f_statistic": round(float(f_stat), 4), "p_value": round(float(p_val), 4),
+                "eta_squared": round(eta_squared, 4), "levene_p": round(levene_p, 4),
+                "normality_pass": bool(normality_pass), "groups_summary": groups_summary,
+                "significant": float(p_val) < 0.05,
+                "message": f"单因素ANOVA p={float(p_val):.4f}（{'显著' if p_val<0.05 else '不显著'}），Levene p={levene_p:.4f}"}
+
+    @staticmethod
+    def anova_twoway(df: pd.DataFrame, value_col: str, factor_a_col: str, factor_b_col: str) -> Dict:
+        for c in [value_col, factor_a_col, factor_b_col]:
+            if c not in df.columns: raise ValueError(f"列不存在: {c}")
+        sub = df[[value_col, factor_a_col, factor_b_col]].dropna().copy()
+        if len(sub) < 4: raise ValueError("样本量不足")
+        def q(col: str) -> str:
+            return f'Q("{col.replace(chr(34), chr(92)+chr(34))}")'
+        fa = f"C({q(factor_a_col)})"
+        fb = f"C({q(factor_b_col)})"
+        inter = f"{fa}:{fb}"
+        formula = f"{q(value_col)} ~ {fa} + {fb} + {inter}"
+        model = ols(formula, data=sub).fit()
+        aov = anova_lm(model, typ=2)
+        def extract(row_name: str) -> Dict:
+            if row_name not in aov.index:
+                return {"f": np.nan, "p": np.nan, "significant": False}
+            f_val = float(aov.loc[row_name, "F"])
+            p_val = float(aov.loc[row_name, "PR(>F)"])
+            return {"f": round(f_val, 4), "p": round(p_val, 4), "significant": p_val < 0.05}
+        factor_a = extract(fa); factor_b = extract(fb); interaction = extract(inter)
+        return {"factor_a": factor_a, "factor_b": factor_b, "interaction": interaction,
+                "message": f"双因素ANOVA：A(p={factor_a['p']}), B(p={factor_b['p']}), 交互(p={interaction['p']})"}
+
+    @staticmethod
+    def chi_square_independence(df: pd.DataFrame, col_a: str, col_b: str) -> Dict:
+        if col_a not in df.columns or col_b not in df.columns: raise ValueError("列不存在")
+        sub = df[[col_a, col_b]].dropna()
+        table = pd.crosstab(sub[col_a], sub[col_b])
+        if table.empty: raise ValueError("交叉表为空")
+        chi2, p_val, dof, expected = stats.chi2_contingency(table.values)
+        n = int(table.values.sum())
+        r, c = table.shape
+        denom = n * min(r - 1, c - 1)
+        cramers_v = float(np.sqrt(chi2 / denom)) if denom > 0 else 0.0
+        return {"chi2": round(float(chi2), 4), "p_value": round(float(p_val), 4),
+                "dof": int(dof), "cramers_v": round(cramers_v, 4),
+                "expected_freq": np.round(expected, 4).tolist(),
+                "significant": float(p_val) < 0.05,
+                "message": f"卡方独立性检验p={float(p_val):.4f}（{'相关' if p_val<0.05 else '独立'}）"}
+
+    @staticmethod
+    def multiple_comparison_correction(p_values, method: str = 'bh', alpha: float = 0.05) -> Dict:
+        p_arr = np.array(p_values, dtype=float)
+        if p_arr.ndim != 1 or len(p_arr) == 0: raise ValueError("p_values必须是一维且非空")
+        if not np.all(np.isfinite(p_arr)): raise ValueError("p_values包含非数值")
+        n_tests = len(p_arr)
+        method_l = method.lower()
+        if method_l == "bonferroni":
+            adj = np.minimum(p_arr * n_tests, 1.0)
+        elif method_l == "bh":
+            order = np.argsort(p_arr)
+            ranks = np.arange(1, n_tests + 1)
+            raw_adj = np.minimum(p_arr[order] * n_tests / ranks, 1.0)
+            # enforce monotonicity for BH adjusted p-values
+            raw_adj = np.minimum.accumulate(raw_adj[::-1])[::-1]
+            adj = np.empty_like(raw_adj)
+            adj[order] = raw_adj
+        else:
+            raise ValueError("method仅支持 'bonferroni' 或 'bh'")
+        sig = (adj < alpha).tolist()
+        return {"method": method_l, "original_p": np.round(p_arr, 6).tolist(),
+                "adjusted_p": np.round(adj, 6).tolist(), "significant": sig,
+                "n_tests": int(n_tests), "alpha": float(alpha),
+                "message": f"多重比较校正完成（{method_l}），显著结果{int(np.sum(sig))}/{n_tests}"}
 
 
 class CausalInference:
@@ -471,25 +614,6 @@ class TimeSeries:
                 "residual_std": round(float(resid.std()), 4),
                 "message": f"趋势{trend_dir}，季节波动={seasonal.max()-seasonal.min():.2f}"}
 
-        data = df.copy(); data[value_col] = pd.to_numeric(data[value_col], errors="coerce")
-        data = data.dropna(subset=[value_col])
-        if method == "iqr":
-            q1, q3 = data[value_col].quantile(0.25), data[value_col].quantile(0.75)
-            iqr = q3 - q1
-            data["lower_bound"] = q1 - 1.5 * iqr; data["upper_bound"] = q3 + 1.5 * iqr
-            data["is_anomaly"] = (data[value_col] < data["lower_bound"]) | (data[value_col] > data["upper_bound"])
-        elif method == "zscore":
-            z = np.abs(stats.zscore(data[value_col], nan_policy="omit"))
-            data["z_score"] = z; data["is_anomaly"] = z > threshold
-        else:
-            raise ValueError(f"未知方法: {method}，支持 iqr / zscore")
-        n_anom = int(data["is_anomaly"].sum())
-        return data, {"n_anomalies": n_anom, "anomaly_pct": round(n_anom / len(data) * 100, 2),
-                      "anomaly_values": data[data["is_anomaly"]][value_col].tolist()[:10],
-                      "message": f"发现{n_anom}个异常值（{n_anom/len(data)*100:.1f}%）"}
-
-
-
     @staticmethod
     def anomaly_detection(df: pd.DataFrame, value_col: str,
                           method: str = "iqr", threshold: float = 3.0) -> Tuple[pd.DataFrame, Dict]:
@@ -598,3 +722,198 @@ class CrossValidation:
                 "cluster_sizes": sizes.to_dict(),
                 "message": f"簇数={n_clusters}，最小簇={min_size}（{'正常' if min_size>=min_cluster_size else '不足'}）"}
 
+
+class ProcessDiagnosis:
+    @staticmethod
+    def _pearson_r(x, y) -> float:
+        n = len(x)
+        if n < 3:
+            return 0.0
+        mx = sum(x) / n
+        my = sum(y) / n
+        dx = [xi - mx for xi in x]
+        dy = [yi - my for yi in y]
+        num = sum(a * b for a, b in zip(dx, dy))
+        den = (sum(a * a for a in dx) ** 0.5) * (sum(b * b for b in dy) ** 0.5)
+        return float(num / den) if den > 0 else 0.0
+
+    @staticmethod
+    def _p_value_from_r(r: float, n: int) -> float:
+        if n < 4:
+            return 1.0
+        r_clip = max(min(float(r), 0.999999), -0.999999)
+        z = 0.5 * np.log((1.0 + r_clip) / (1.0 - r_clip)) * np.sqrt(max(n - 3, 1))
+        return float(math.erfc(abs(float(z)) / np.sqrt(2.0)))
+
+    def process_correlation_analysis(self, main_df, process_df, key_col, main_metric, process_metrics) -> Dict:
+        if key_col not in main_df.columns or key_col not in process_df.columns:
+            raise ValueError(f"关联键不存在: {key_col}")
+        if main_metric not in main_df.columns:
+            raise ValueError(f"主指标不存在: {main_metric}")
+
+        miss_metrics = [m for m in process_metrics if m not in process_df.columns]
+        if miss_metrics:
+            raise ValueError(f"过程指标不存在: {miss_metrics}")
+
+        merged = pd.merge(
+            main_df[[key_col, main_metric]],
+            process_df[[key_col] + process_metrics],
+            on=key_col,
+            how="inner"
+        )
+        res = {}
+        for metric in process_metrics:
+            sub = merged[[main_metric, metric]].dropna()
+            x = sub[metric].astype(float).tolist()
+            y = sub[main_metric].astype(float).tolist()
+            r = self._pearson_r(x, y)
+            p = self._p_value_from_r(r, len(x))
+            res[metric] = {
+                "correlation": round(float(r), 4),
+                "p_value": round(float(p), 6),
+                "significant": bool(p < 0.05)
+            }
+        return res
+
+    def process_decompose_gap(self, entity_data, benchmark_data, metrics) -> Dict:
+        out = {}
+        abs_gaps = []
+        for metric in metrics:
+            cur = float(entity_data.get(metric, 0.0))
+            base = float(benchmark_data.get(metric, 0.0))
+            gap = cur - base
+            gap_pct = (gap / base) if base != 0 else 0.0
+            out[metric] = {"gap": float(gap), "gap_pct": float(gap_pct), "contribution": 0.0}
+            abs_gaps.append(abs(gap))
+
+        total_abs_gap = sum(abs_gaps)
+        for metric in metrics:
+            gap_abs = abs(out[metric]["gap"])
+            out[metric]["contribution"] = round(float(gap_abs / total_abs_gap), 4) if total_abs_gap > 0 else 0.0
+            out[metric]["gap"] = round(float(out[metric]["gap"]), 4)
+            out[metric]["gap_pct"] = round(float(out[metric]["gap_pct"]), 4)
+        return out
+
+    def process_diagnosis(self, main_df, process_df, main_key, process_key,
+                          main_metric, process_metrics, target_entity=None) -> Dict:
+        if main_key not in main_df.columns or process_key not in process_df.columns:
+            raise ValueError(f"关联键不存在: main_key={main_key}, process_key={process_key}")
+        if main_metric not in main_df.columns:
+            raise ValueError(f"主指标不存在: {main_metric}")
+        miss_metrics = [m for m in process_metrics if m not in process_df.columns]
+        if miss_metrics:
+            raise ValueError(f"过程指标不存在: {miss_metrics}")
+
+        merged = pd.merge(
+            main_df[[main_key, main_metric]],
+            process_df[[process_key] + process_metrics],
+            left_on=main_key,
+            right_on=process_key,
+            how="inner"
+        )
+        if target_entity is not None:
+            merged = merged[merged[main_key] == target_entity]
+
+        if merged.empty:
+            return {
+                "entity_diagnosis": [],
+                "global_findings": "未找到可诊断数据（关联后为空）。",
+                "action_priorities": []
+            }
+
+        corr_process_df = process_df if main_key == process_key else process_df.rename(columns={process_key: main_key})
+        corr_map = self.process_correlation_analysis(
+            main_df=main_df,
+            process_df=corr_process_df,
+            key_col=main_key,
+            main_metric=main_metric,
+            process_metrics=process_metrics
+        )
+        corr_values = {k: float(v.get("correlation", 0.0)) for k, v in corr_map.items()}
+        agg_df = merged.groupby(main_key, dropna=False)[[main_metric] + process_metrics].mean(numeric_only=True).reset_index()
+
+        metric_medians = {m: float(agg_df[m].median()) for m in process_metrics if m in agg_df.columns}
+        main_mean = float(agg_df[main_metric].mean())
+        main_std = float(agg_df[main_metric].std()) if len(agg_df) > 1 else 0.0
+
+        entity_diagnosis = []
+        action_priorities = []
+        severity_rank = {"high": 3, "medium": 2, "low": 1}
+
+        for _, row in agg_df.iterrows():
+            entity = str(row[main_key])
+            main_val = float(row[main_metric])
+            entity_proc = {m: round(float(row[m]), 4) for m in process_metrics}
+
+            candidate_metric = max(process_metrics, key=lambda m: abs(corr_values.get(m, 0.0))) if process_metrics else None
+            candidate_corr = corr_values.get(candidate_metric, 0.0) if candidate_metric else 0.0
+            candidate_val = float(row[candidate_metric]) if candidate_metric else 0.0
+            candidate_med = metric_medians.get(candidate_metric, candidate_val) if candidate_metric else candidate_val
+            main_bad = main_val > main_mean
+
+            if candidate_metric is None or abs(candidate_corr) < 1e-8:
+                diag_text = f"{entity}：过程指标与{main_metric}相关性较弱，建议补充样本后复核。"
+                direction = "观察"
+                severity = "low"
+            else:
+                if candidate_corr >= 0:
+                    if candidate_val > candidate_med:
+                        diag_text = f"{entity}：{candidate_metric}偏高且与{main_metric}正相关，疑似推升{main_metric}。"
+                        direction = "降低"
+                    else:
+                        diag_text = f"{entity}：{candidate_metric}偏低且与{main_metric}正相关，当前对{main_metric}压力有限。"
+                        direction = "保持"
+                else:
+                    if candidate_val < candidate_med:
+                        diag_text = f"{entity}：{candidate_metric}偏低且与{main_metric}负相关，疑似推升{main_metric}。"
+                        direction = "提升"
+                    else:
+                        diag_text = f"{entity}：{candidate_metric}偏高且与{main_metric}负相关，当前对{main_metric}有缓冲作用。"
+                        direction = "保持"
+
+                z = abs(main_val - main_mean) / (main_std + 1e-9)
+                if z >= 1.5 and main_bad:
+                    severity = "high"
+                elif z >= 0.8 and main_bad:
+                    severity = "medium"
+                else:
+                    severity = "low"
+
+            entity_diagnosis.append({
+                "entity": entity,
+                "main_metric_value": round(main_val, 4),
+                "process_metrics": entity_proc,
+                "correlation_with_main": {k: round(float(v), 4) for k, v in corr_values.items()},
+                "diagnosis": diag_text
+            })
+
+            suggestion = (
+                f"优先围绕{candidate_metric}制定整改动作并按周复盘。"
+                if candidate_metric else "先补齐过程指标数据，再做针对性动作。"
+            )
+            action_priorities.append({
+                "entity": entity,
+                "metric": candidate_metric if candidate_metric else "",
+                "direction": direction,
+                "severity": severity,
+                "suggestion": suggestion
+            })
+
+        action_priorities = sorted(
+            action_priorities,
+            key=lambda x: (severity_rank.get(x["severity"], 0), x["entity"]),
+            reverse=True
+        )
+
+        sorted_corr = sorted(corr_values.items(), key=lambda x: abs(x[1]), reverse=True)
+        top_msgs = [f"{m}(r={v:.2f})" for m, v in sorted_corr[:2]]
+        global_findings = (
+            f"与{main_metric}相关性最高的过程指标：{', '.join(top_msgs)}。"
+            if top_msgs else f"未识别到与{main_metric}稳定相关的过程指标。"
+        )
+
+        return {
+            "entity_diagnosis": entity_diagnosis,
+            "global_findings": global_findings,
+            "action_priorities": action_priorities
+        }

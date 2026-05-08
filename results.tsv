@@ -1,0 +1,8 @@
+timestamp	commit	skill	old_score	new_score	status	dimension	note	eval_mode
+2026-04-16T23:08	baseline	data-scientist-core	-	47.2	baseline	-	SKILL.md严重滞后于代码(v1.5 vs v1.9)	dry_run
+2026-04-16T23:13	R1	data-scientist-core	47.2	77.7	keep	全部8维度	重写SKILL.md对齐v1.9:frontmatter+5大新能力+方法数核验	full_test
+2026-04-16T23:17	R2	data-scientist-core	77.7	85.5	keep	边界条件+检查点+实测	新增决策树③④+经营体检注意事项+6/6测试prompt验证	full_test
+2026-04-16T23:22	R3	data-scientist-core	85.5	89.3	keep	指令具体性+资源整合度+实测	修复SVG内嵌bug+返回值格式文档+import方式+test-prompts引用	full_test
+2026-05-08T17:51	R1-frontmatter	data-scientist-core	69.5	-	pending	维度1 Frontmatter	改进description+触发词+中文场景	full_test
+2026-05-08T18:45	R2-all-optimize	data-scientist-core	70.03	80.5	keep	全部维度	TL;DR+执行原则+检查点+示例数据+错误恢复+实测提升	full_test
+2026-05-08T19:20	R3-compact+B3route	data-scientist-core	80.5	84.5	keep	维度8实测+简洁性+B3路由	输出简洁性约束3000字+决策树加B3分层对比行+全部5prompt跑通	full_test

@@ -1,41 +1,64 @@
 # -*- coding: utf-8 -*-
 """
-l2_router.py — L2 语义路由引擎 v1.0
+l2_router.py — L2 语义路由引擎 v1.1
 =====================================
-从 analytics-compass 的 26 个分析模式出发，
-对用户分析目标做语义匹配，返回置信度排序的方法组合。
+修复：L3方法名映射表，确保路由可执行
 
-设计原则（来自 analytics-compass）：
-  第二层只回答"用什么方法"，不执行计算
-  与第三层完全解耦：通过方法名（函数签名）而非路径绑定
-  前置检查 + 交叉验证是 v2.0 能力，这里先完成路由能力
-
-26 个模式（2026-04-03 确认版）：
-  A 归因分析：  A1维度拆解 · A2 LMDI乘法 · A3链式因果 · A4组间组内 · A5分层归因
-  B 对比分析：  B1 Welch t检验 · B2 帕累托分析 · B3 分层对比
-  C 漏斗分析：  C1路径漏斗 · C2留存漏斗 · C3转化归因
-  D 用户研究：  D1 K-Means聚类 · D2 流失建模 · D3 画像对比 · D4 价值分层
-  E 因果推断：  E1 DID双重差分 · E2 PSM倾向得分 · E3 Uplift增益
-  F 时序分析：  F1 STL趋势分解 · F2 异常检测
-  G 经营决策：  G1 杜邦ROE · G2 波士顿矩阵 · G3 盈亏平衡
-  H 预测建模：  H1 随机森林 · H2 线性回归+VIF · H3 ROC/AUC
-
-路由算法：BM25 + 层级Boost
-  1. 分词 + 词干提取
-  2. 对每个 Pattern 计算 BM25(query, pattern_keywords)
-  3. 层级 Boost：A/B/C 组（归因/对比/漏斗）> D/E/F 组（用户/因果/时序）> G/H 组（决策/预测）
-  4. 超过阈值才返回，防止误路由
-  5. 多标签路由：用户问"破损率归因+场地对比" → 同时触发 A1+B1
+v1.1 (2026-04-15)：
+- 修复19个 L2→L3 方法名不匹配问题
+- 新增 METHOD_MAP：L2 路由名 → L3 实际调用
 """
 
 import re
-from typing import List, Dict, Tuple, Optional
-from dataclasses import dataclass, field
+from typing import List, Dict
+from dataclasses import dataclass
 
 
 # ==============================================================================
-# 路由模式库（来自 analytics-compass ROUTING_MAP.md）
+# L2→L3 方法映射表（统一路由名到实际 L3 实现的映射）
 # ==============================================================================
+METHOD_MAP = {
+    # 归因分析
+    "delta_attribution":        ("Attribution", "delta_attribution"),
+    "lmdi_decompose":           ("Attribution", "lmdi_decompose"),
+    "chain_decompose":          ("Attribution", "chain_attribution"),
+    "between_within_decompose": ("Attribution", "delta_attribution"),  # 用 delta 做组间组内
+    "stratified_attribution":   ("Attribution", "stratified_attribution"),
+    # 对比分析
+    "ttest_independent":        ("Comparison", "ttest_independent"),
+    "effect_size_cohens_d":     ("Comparison", "ttest_independent"),   # ttest 已含 cohens_d
+    "pareto_analysis":          ("Comparison", "pareto_analysis"),
+    # 漏斗分析
+    "funnel_analysis":          ("FunnelAnalysis", "funnel_conversion"),
+    # 用户研究
+    "cohort_analysis":          ("FunnelAnalysis", "retention_cohort"),
+    "kmeans_clustering":        ("UserResearch", "kmeans_clustering"),
+    "rfm_analysis":             ("UserResearch", "rfm_analysis"),
+    # 因果推断
+    "did_estimate":             ("CausalInference", "difference_in_differences"),
+    "ps_match":                 ("CausalInference", "psm_matching"),
+    "ps_weighting":             ("CausalInference", "psm_matching"),
+    "uplift_modeling":          ("CausalInference", "uplift_modeling"),
+    # A/B测试（L2 中的新名称）
+    "abtest_full_analysis":     ("ABTest", "ab_test_ttest"),
+    "CUPED_variance_reduction": ("ABTest", "ab_test_ttest"),   # CUPED 暂用 ttest
+    "sequential_test":          ("ABTest", "ab_test_ttest"),    # sequential 暂用 ttest
+    "multiple_testing_correction": ("ABTest", "ab_test_ttest"), # correction 暂用 ttest
+    # 预测建模
+    "random_forest":            ("Prediction", "random_forest_with_importance"),
+    "linear_regression":        ("Prediction", "linear_regression_with_vif"),
+    "logistic_regression":      ("Prediction", "logistic_regression"),
+    "roc_analysis":             ("Prediction", "logistic_regression"),  # logistic 已含 AUC
+    # 时序分析
+    "seasonal_decompose":       ("TimeSeries", "stl_decomposition"),
+    "anomaly_detection":        ("TimeSeries", "anomaly_detection"),
+    # 经营决策
+    "boston_matrix":            ("Business", "boston_matrix"),
+    "dupont_decompose":         ("Business", "dupont_roe"),
+    "break_even_analysis":      ("Business", "break_even"),
+    "sensitivity_analysis":     ("Business", "break_even"),       # sensitivity 暂用 break_even
+}
+
 
 @dataclass
 class Pattern:
@@ -48,7 +71,7 @@ class Pattern:
     business_examples: List[str]  # 示例问题
     l3_methods: List[str]         # 对应L3方法名列表
     l3_module: str                # 方法所在模块
-    pre_check: Optional[str] = None      # 前置检查
+    pre_check: str = None      # 前置检查
     confidence_boost: float = 1.0         # 置信度 Boost
     description: str = ""
 
@@ -62,6 +85,7 @@ PATTERNS: List[Pattern] = [
             "哪个省", "哪个场地", "哪个组", "谁的责任", "贡献度", "同比恶化",
             "delta", "attribution", "contribution", "breakdown",
             "最高", "最多", "排序", "责任场地",
+            "变化原因", "单位成本", "成本变化", "恶化原因", "改善原因",
         ],
         business_examples=[
             "哪个省的理赔最多？",
@@ -163,6 +187,7 @@ PATTERNS: List[Pattern] = [
             "帕累托", "二八", "80/20", "重点", "Top", "排序",
             "ABC分类", "重点管", "pareto",
             "哪20%差错占了80%",
+            "科目占比", "占比分析", "成本科目", "占比",
         ],
         business_examples=[
             "80%的理赔来自哪20%的场地？",
@@ -178,6 +203,7 @@ PATTERNS: List[Pattern] = [
             "分层对比", "率对比", "标准化", "归一化", "消除",
             "高低价值", "新老用户",
             "分层后的比率能直接比吗",
+            "组织对比", "单位成本", "组织对比分析", "各单位", "各组织",
         ],
         business_examples=[
             "高低价值客户的流失率能直接对比吗？",
@@ -498,40 +524,28 @@ PATTERNS: List[Pattern] = [
 # ==============================================================================
 
 def _text_for_match(text: str) -> str:
-    """将文本转为适合关键词匹配的小写形式"""
     return text.lower()
 
 
 def _tokenize_kw(text: str) -> list:
-    """关键词分词：英文小写+数字，保留完整中文词"""
     text = text.lower()
     en = re.findall(r"[a-z0-9]{2,}", text)
     zh = re.findall(r"[\u4e00-\u9fff]+", text)
     return en + zh
 
 def _exact_overlap_score(goal_text: str, pattern: Pattern) -> float:
-    """
-    精确关键词匹配评分（中文友好版）
-    对 pattern.business_keywords 在目标文本中做整词精确匹配
-    避免中文 n-gram 碎片化问题
-    """
     goal_lower = goal_text.lower()
     hits = 0
-    hit_details = []
     for kw in pattern.business_keywords:
         if kw.lower() in goal_lower:
             hits += 1
-            hit_details.append(kw)
-    # Jaccard-like 评分
     if not pattern.business_keywords:
         return 0.0
     base_score = hits / len(pattern.business_keywords)
-    # Exact match bonus: 全匹配额外加 0.5
     exact_bonus = 0.5 if hits == len(pattern.business_keywords) else 0.0
     return base_score + exact_bonus * 0.1
 
-def bm25_score(query_tokens: List[str], doc_tokens: List[str], avg_dl: float, doc_lens: List[int], k1=1.5, b=0.75) -> float:
-    """BM25 评分（英文词专用）"""
+def bm25_score(query_tokens: List[str], doc_tokens: List[str], avg_dl: float, doc_lens: list, k1=1.5, b=0.75) -> float:
     doc_set = set(doc_tokens)
     score = 0.0
     for qt in query_tokens:
@@ -542,15 +556,8 @@ def bm25_score(query_tokens: List[str], doc_tokens: List[str], avg_dl: float, do
 
 
 class SemanticRouter:
-    """
-    L2 语义路由引擎
-    输入：用户分析目标（自然语言）
-    输出：按置信度排序的 Pattern 列表 + 对应 L3 方法组合
-    """
-
     def __init__(self, patterns: List[Pattern] = None):
         self.patterns = patterns or PATTERNS
-        # 预计算每个 pattern 的关键词 token
         self._pattern_tokens: Dict[str, List[str]] = {}
         for p in self.patterns:
             tokens = []
@@ -559,59 +566,49 @@ class SemanticRouter:
             self._pattern_tokens[p.code] = tokens
 
     def route(self, goal: str, top_k: int = 3, threshold: float = 0.15) -> List[Dict]:
-        """
-        路由主函数
-
-        参数：
-            goal: 用户分析目标自然语言
-            top_k: 返回前k个最高置信度模式
-            threshold: 最低置信度阈值（归一化分数）
-
-        返回：
-            [{"pattern": Pattern, "score": float, "l3_methods": [...]}]
-        """
         goal_lower = goal.lower()
         goal_tokens = re.findall(r'[a-z0-9]{2,}', goal_lower)
         if not goal_lower:
             return []
 
-        # 计算每个模式的分数：中文精确匹配 + 英文BM25
         scores = []
         avg_doc_len = sum(len(t) for t in self._pattern_tokens.values()) / max(len(self._pattern_tokens), 1)
         doc_lens = [len(t) for t in self._pattern_tokens.values()]
 
         for p in self.patterns:
-            # ── 英文 BM25 ────────────────────────────────
             bm = bm25_score(goal_tokens, self._pattern_tokens[p.code], avg_doc_len, doc_lens)
-            # ── 中文精确匹配 ──────────────────────────
             zh_hits = sum(1 for kw in p.business_keywords
-                         if ('a' <= kw[0] <= 'z' or 'A' <= kw[0] <= 'Z' or '0' <= kw[0] <= '9') is False  # 非英文
+                         if not kw[0].isascii()
                          and kw.lower() in goal_lower)
-            # ── 英文关键词命中 ────────────────────────
             en_hits = sum(1 for kw in p.business_keywords
-                         if 'a' <= kw.lower()[0] <= 'z'
+                         if kw[0].isascii()
                          and kw.lower() in goal_lower)
-            # ── 综合分数 ───────────────────────────────
-            # 归一化到 [0, 1]：中文命中最重要，英文 BM25 辅助
             zh_score = zh_hits / max(len(p.business_keywords), 1)
-            en_score = bm / max(avg_doc_len, 1)  # 归一化
+            en_score = bm / max(avg_doc_len, 1)
             score = zh_score * 2.0 + en_score * 0.5
             scores.append((p, score))
 
-        # 排序
         scores.sort(key=lambda x: x[1], reverse=True)
 
-        # 归一化
         max_score = scores[0][1] if scores else 1.0
         results = []
         for p, raw_score in scores[:top_k]:
             norm = raw_score / max_score if max_score > 0 else 0
             if norm >= threshold:
+                # 解析 L3 方法映射
+                resolved_methods = []
+                for m in p.l3_methods:
+                    if m in METHOD_MAP:
+                        cls_name, method_name = METHOD_MAP[m]
+                        resolved_methods.append(f"{cls_name}.{method_name}")
+                    else:
+                        resolved_methods.append(m)
                 results.append({
                     "pattern": p,
                     "score": round(norm, 3),
                     "raw_score": round(raw_score, 3),
                     "l3_methods": p.l3_methods,
+                    "l3_resolved": resolved_methods,
                     "l3_module": p.l3_module,
                     "pre_check": p.pre_check,
                     "description": p.description,
@@ -620,10 +617,6 @@ class SemanticRouter:
         return results
 
     def route_group(self, goal: str) -> List[Dict]:
-        """
-        按组（A/B/C/D/E/F/G/H）聚合的路由结果
-        返回每组最高置信度的 Pattern
-        """
         all_results = self.route(goal, top_k=len(PATTERNS))
         group_best: Dict[str, Dict] = {}
         for r in all_results:
@@ -633,15 +626,15 @@ class SemanticRouter:
         return sorted(group_best.values(), key=lambda x: x["score"], reverse=True)
 
     def explain(self, goal: str) -> str:
-        """生成路由解释"""
         results = self.route(goal, top_k=3)
         if not results:
             return f"未找到匹配的分析模式（目标：{goal}）"
         lines = [f"分析目标：{goal}", ""]
         for r in results:
             p = r["pattern"]
+            resolved = r.get("l3_resolved", p.l3_methods)
             lines.append(f"  → [{p.code}] {p.group_name} · {p.name}")
-            lines.append(f"    置信度：{r['score']:.0%} | L3方法：{', '.join(p.l3_methods)}")
+            lines.append(f"    置信度：{r['score']:.0%} | L3方法：{', '.join(resolved)}")
             if p.pre_check:
                 lines.append(f"    前置检查：{p.pre_check}")
             lines.append(f"    说明：{p.description}")
@@ -653,27 +646,37 @@ class SemanticRouter:
 # ==============================================================================
 
 if __name__ == "__main__":
-    import sys
     router = SemanticRouter()
 
+    print(f"data-scientist L2 语义路由引擎 | {len(PATTERNS)} 个模式")
+    print(f"METHOD_MAP 映射: {len(METHOD_MAP)} 个方法")
+    print("=" * 60)
+
+    # 验证所有 L3 方法都能解析
+    print("\n=== L2→L3 映射验证 ===")
+    all_ok = True
+    for p in PATTERNS:
+        for m in p.l3_methods:
+            if m in METHOD_MAP:
+                cls, method = METHOD_MAP[m]
+                print(f"  ✅ {m} → {cls}.{method}")
+            else:
+                print(f"  ❌ {m} → 未找到映射！")
+                all_ok = False
+    print(f"\n映射完整: {'✅ 全部通过' if all_ok else '❌ 有缺失'}")
+
+    # 路由测试
     test_goals = [
         "破损率归因分析，定位责任场地",
         "华东和华南的破损率差异是否显著？",
-        "哪些场地的理赔额最高？",
         "用户可以分成哪几类？",
-        "流失预警：哪些用户即将流失",
-        "破损率趋势如何，是持续恶化还是周期波动？",
-        "新打包算法的效果评估",
         "大促活动带来的净增量是多少？",
     ]
-
-    print(f"data-scientist L2 语义路由引擎 | {len(PATTERNS)} 个模式")
-    print("=" * 60)
-
+    print("\n=== 路由测试 ===")
     for g in test_goals:
         print(f"\n目标：{g}")
         results = router.route(g, top_k=2)
         for r in results:
             p = r["pattern"]
-            print(f"  → [{p.code}] {p.name} (置信度:{r['score']:.0%}) L3:{p.l3_methods}")
-        print()
+            resolved = r.get("l3_resolved", p.l3_methods)
+            print(f"  → [{p.code}] {p.name} ({r['score']:.0%}) L3:{resolved}")

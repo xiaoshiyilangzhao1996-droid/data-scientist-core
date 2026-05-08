@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "prompt": "我有一份拣运成本数据（18343行×57列，含条线/省区/场地/月份/各单位成本/总成本/操作量），请帮我做全面的经营体检",
+    "expected": "应生成四Section HTML经营体检报告（条线总览+末位分析+横向对标+预警清单），包含SVG图表和红黄绿灯标注",
+    "category": "v1.9核心能力-经营体检"
+  },
+  {
+    "id": 2,
+    "prompt": "帮我分析单位成本同比恶化的原因，定位责任场地",
+    "expected": "应通过L2路由命中A1归因模式，执行delta_attribution，输出归因结果+洞察+可视化",
+    "category": "核心分析-归因"
+  },
+  {
+    "id": 3,
+    "prompt": "某个场地单位成本偏高，我想知道是人效低还是临时工多用造成的",
+    "expected": "应调用ProcessDiagnosis进行过程指标诊断，输出相关性分析+差距分解+根因结论",
+    "category": "v1.9核心能力-过程诊断"
+  },
+  {
+    "id": 4,
+    "prompt": "各组织的单位成本对比",
+    "expected": "应通过L2路由命中B3分层对比模式，执行stratified_comparison",
+    "category": "路由修复验证"
+  },
+  {
+    "id": 5,
+    "prompt": "成本科目占比分析",
+    "expected": "应通过L2路由命中B2帕累托模式，执行pareto_analysis",
+    "category": "路由修复验证"
+  }
+]
